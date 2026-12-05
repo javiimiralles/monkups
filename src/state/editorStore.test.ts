@@ -3,7 +3,13 @@ import { applyDesignPatch } from '../domain/designPatch'
 import { COALESCE_WINDOW_MS, MAX_HISTORY } from '../domain/history'
 import { newOverlay, type Overlay } from '../domain/overlays'
 import { DEFAULT_SETTINGS, pickSettings } from '../domain/project'
-import { MAX_SCREENS, toRecord, useEditor } from './editorStore'
+import {
+  MAX_SCREENS,
+  hasVideoMedia,
+  isVideoMedia,
+  toRecord,
+  useEditor,
+} from './editorStore'
 
 const animated = { ...DEFAULT_SETTINGS.animation, preset: 'zoom-in' as const }
 
@@ -597,5 +603,149 @@ describe('undo and redo', () => {
     expect(state().canRedo).toBe(false)
     expect(state().past).toEqual([])
     expect(state().future).toEqual([])
+  })
+})
+
+describe('video screens', () => {
+  const mp4 = () => new File(['video-bytes'], 'demo.mp4', { type: 'video/mp4' })
+
+  const stubVideoMetadata = (opts: { width?: number; height?: number; duration?: number; fail?: boolean } = {}) => {
+    const { width = 1920, height = 1080, duration = 6.25, fail = false } = opts
+    vi.stubGlobal('document', {
+      createElement: (tag: string) => {
+        if (tag !== 'video') throw new Error(`unexpected tag ${tag}`)
+        const video = {
+          preload: '',
+          muted: false,
+          playsInline: false,
+          videoWidth: width,
+          videoHeight: height,
+          duration,
+          onloadedmetadata: null as (() => void) | null,
+          onerror: null as (() => void) | null,
+          removeAttribute: () => {},
+          load: () => {},
+          set src(_: string) {
+            queueMicrotask(() => {
+              if (fail) video.onerror?.()
+              else video.onloadedmetadata?.()
+            })
+          },
+        }
+        return video
+      },
+    })
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal('Image', FakeImage)
+    stubVideoMetadata()
+    state().newProject()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('loads video files with intrinsic dimensions, kind="video", and duration', async () => {
+    const id = state().screens[0].id
+    expect(state().addScreens([mp4()])).toBe(0)
+    await flush()
+    const item = state().media[id]
+    expect(item.url).toMatch(/^blob:/)
+    expect(item.size).toEqual({ width: 1920, height: 1080 })
+    expect(item.kind).toBe('video')
+    expect(item.duration).toBe(6.25)
+    expect(isVideoMedia(item)).toBe(true)
+    expect(hasVideoMedia(state().media)).toBe(true)
+  })
+
+  it('falls back to 4s duration when video metadata reports Infinity or NaN', async () => {
+    stubVideoMetadata({ width: 1280, height: 720, duration: Number.POSITIVE_INFINITY })
+    const id = state().screens[0].id
+    state().addScreens([mp4()])
+    await flush()
+    expect(state().media[id].kind).toBe('video')
+    expect(state().media[id].duration).toBe(4)
+  })
+
+  it('revokes object URL on video error or when dimensions are zero', async () => {
+    const revoke = vi.spyOn(URL, 'revokeObjectURL')
+    stubVideoMetadata({ fail: true })
+    state().addScreens([mp4()])
+    await flush()
+    expect(state().media).toEqual({})
+    expect(revoke).toHaveBeenCalledTimes(1)
+
+    stubVideoMetadata({ width: 0, height: 0, duration: 5 })
+    state().addScreens([mp4()])
+    await flush()
+    expect(state().media).toEqual({})
+    expect(revoke).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps video export formats enabled with video screens even when animation is None, and falls back when removed or replaced by an image', async () => {
+    const id = state().screens[0].id
+    state().addScreens([mp4()])
+    await flush()
+
+    state().set({ exportFormat: 'mp4' })
+    expect(state().animation.preset).toBe('none')
+    expect(state().exportFormat).toBe('mp4')
+
+    // Replacing the video with an image removes the last video -> falls back to PNG.
+    state().replaceScreenMedia(id, png())
+    await flush()
+    expect(isVideoMedia(state().media[id])).toBe(false)
+    expect(state().exportFormat).toBe('png')
+
+    // Replacing back with a video enables WebM again; removing the last video screen falls back to PNG.
+    state().replaceScreenMedia(id, mp4())
+    await flush()
+    state().set({ exportFormat: 'webm' })
+    expect(state().exportFormat).toBe('webm')
+
+    state().removeScreen(id)
+    expect(state().exportFormat).toBe('png')
+  })
+
+  it('keeps video export format on undo to preset=none while a video screen is loaded', async () => {
+    state().addScreens([mp4()])
+    await flush()
+    state().set({ animation: animated, exportFormat: 'mp4' })
+    state().undo()
+    expect(state().animation.preset).toBe('none')
+    expect(state().exportFormat).toBe('mp4')
+  })
+
+  it('persists video blobs with mediaDuration in toRecord and restores them via openProject and restoreDraft', async () => {
+    const id = state().screens[0].id
+    state().addScreens([mp4()])
+    await flush()
+
+    const record = await toRecord('vid-1', 'Product Demo')
+    expect(record.screens![0].media?.type).toBe('video/mp4')
+    expect(record.screens![0].mediaDuration).toBe(6.25)
+
+    state().newProject()
+    expect(hasVideoMedia(state().media)).toBe(false)
+
+    state().openProject(record)
+    expect(state().media[id].kind).toBe('video')
+    expect(state().media[id].duration).toBe(6.25)
+    expect(state().media[id].size).toEqual({ width: 1920, height: 1080 })
+
+    // Also works when mediaDuration was omitted on a video record (uses fallback then probes metadata).
+    stubVideoMetadata({ duration: 9.5 })
+    const withoutDuration = {
+      ...record,
+      screens: [{ id, media: record.screens![0].media, mediaSize: record.screens![0].mediaSize }],
+    }
+    state().restoreDraft(withoutDuration, null)
+    expect(state().media[id].kind).toBe('video')
+    expect(state().media[id].duration).toBe(4)
+    await flush()
+    expect(state().media[id].duration).toBe(9.5)
   })
 })

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { ANIMATION_PRESETS, ZOOM_PRESETS } from '../domain/animation'
+import { ANIMATION_PRESETS, DEFAULT_VIDEO_DURATION, ZOOM_PRESETS, effectiveDuration } from '../domain/animation'
 import { DEVICE_GROUPS, DEVICES, getDevice } from '../domain/devices'
 import {
   GRADIENT_PRESETS,
@@ -11,7 +11,7 @@ import {
   type WatermarkPosition,
 } from '../domain/scene'
 import { FRAME_STYLES, type Rotation } from '../domain/styles'
-import { MAX_SCREENS, selectedScreenId, useEditor } from '../state/editorStore'
+import { MAX_SCREENS, hasVideoMedia, isVideoMedia, selectedScreenId, useEditor, type ScreenMedia } from '../state/editorStore'
 import { LAYOUT_PRESETS } from '../domain/layout'
 import { ANGLE_PRESETS, DEVICE_COLORS, type AnglePreset, type DeviceColor } from '../render3d/angles'
 import { FONTS, fontFamily, type FontId, type Overlay } from '../domain/overlays'
@@ -172,7 +172,13 @@ export function Sidebar() {
   )
 }
 
-/** The screenshots on the canvas: pick one to edit, add more, replace, remove or reorder. */
+function formatDuration(seconds?: number): string {
+  const value = typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? seconds : DEFAULT_VIDEO_DURATION
+  const rounded = Math.round(value * 10) / 10
+  return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}s`
+}
+
+/** The screenshots or videos on the canvas: pick one to edit, add more, replace, remove or reorder. */
 function ScreensGroup() {
   const s = useEditor()
   const addRef = useRef<HTMLInputElement>(null)
@@ -180,21 +186,38 @@ function ScreensGroup() {
   const selectedId = selectedScreenId(s.selection) ?? ''
   const index = s.screens.findIndex((sc) => sc.id === selectedId)
   const selected = s.screens[index]
+  const selectedMedia = selected ? s.media[selected.id] : undefined
   const full = s.screens.length >= MAX_SCREENS
 
   return (
     <Group title="Screens" note={`${s.screens.length} of ${MAX_SCREENS}`}>
       <div className="screens" role="group" aria-label="Screens">
-        {s.screens.map((sc, i) => (
-          <button
-            key={sc.id}
-            aria-label={`Screen ${i + 1}`}
-            aria-pressed={sc.id === selectedId}
-            onClick={() => s.set({ selection: { kind: 'screen', id: sc.id } })}
-          >
-            {s.media[sc.id] ? <img src={s.media[sc.id].url} alt="" /> : 'Empty'}
-          </button>
-        ))}
+        {s.screens.map((sc, i) => {
+          const item = s.media[sc.id]
+          return (
+            <button
+              key={sc.id}
+              aria-label={`Screen ${i + 1}`}
+              aria-pressed={sc.id === selectedId}
+              onClick={() => s.set({ selection: { kind: 'screen', id: sc.id } })}
+            >
+              {item ? (
+                isVideoMedia(item) ? (
+                  <>
+                    <video src={item.url} muted playsInline preload="metadata" />
+                    <span className="screen-video-badge" aria-hidden="true">
+                      Video
+                    </span>
+                  </>
+                ) : (
+                  <img src={item.url} alt="" />
+                )
+              ) : (
+                'Empty'
+              )}
+            </button>
+          )
+        })}
         {!full && (
           <button className="screen-add" aria-label="Add screens" onClick={() => addRef.current?.click()}>
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
@@ -203,9 +226,17 @@ function ScreensGroup() {
           </button>
         )}
       </div>
+      {selectedMedia && isVideoMedia(selectedMedia) && (
+        <div className="media-meta" aria-label="Selected video info">
+          <span className="media-badge">Video</span>
+          <span>
+            {formatDuration(selectedMedia.duration)} · {selectedMedia.size.width} × {selectedMedia.size.height}
+          </span>
+        </div>
+      )}
       <div className="screen-tools">
         <button disabled={!selected} onClick={() => replaceRef.current?.click()}>
-          {selected && s.media[selected.id] ? 'Replace' : 'Choose image'}
+          {selectedMedia ? 'Replace' : 'Choose media'}
         </button>
         <div className="seg" role="group" aria-label="Reorder">
           <button aria-label="Move left" disabled={index <= 0} onClick={() => s.moveScreen(selectedId, -1)}>
@@ -225,7 +256,7 @@ function ScreensGroup() {
         </div>
         <button
           className="danger"
-          disabled={!selected || (s.screens.length === 1 && !s.media[selected.id])}
+          disabled={!selected || (s.screens.length === 1 && !selectedMedia)}
           onClick={() => s.removeScreen(selectedId)}
         >
           Remove
@@ -234,7 +265,7 @@ function ScreensGroup() {
       <input
         ref={addRef}
         type="file"
-        accept="image/*"
+        accept="image/*,video/*"
         multiple
         hidden
         onChange={(e) => {
@@ -245,7 +276,7 @@ function ScreensGroup() {
       <input
         ref={replaceRef}
         type="file"
-        accept="image/*"
+        accept="image/*,video/*"
         hidden
         onChange={(e) => {
           if (e.target.files?.[0]) s.replaceScreenMedia(selectedId, e.target.files[0])
@@ -487,9 +518,11 @@ function BackgroundPanel() {
   useEffect(() => setImageTab(bg.kind === 'image'), [bg.kind])
 
   const selectedId = selectedScreenId(s.selection)
-  const activeMediaUrl =
-    (selectedId ? s.media[selectedId]?.url : undefined) ??
-    s.screens.map((sc) => s.media[sc.id]?.url).find((url): url is string => Boolean(url))
+  const activeMedia: ScreenMedia | undefined =
+    (selectedId ? s.media[selectedId] : undefined) ??
+    s.screens.map((sc) => s.media[sc.id]).find((item): item is ScreenMedia => Boolean(item))
+  const activeMediaUrl = activeMedia?.url
+  const activeMediaKind = isVideoMedia(activeMedia) ? 'video' : 'image'
 
   const [magicGradients, setMagicGradients] = useState<MagicGradient[]>(() =>
     activeMediaUrl ? (getCachedMagicGradients(activeMediaUrl) ?? []) : [],
@@ -510,7 +543,7 @@ function BackgroundPanel() {
     }
     let cancelled = false
     setMagicLoading(true)
-    extractMagicGradientsFromUrl(activeMediaUrl)
+    extractMagicGradientsFromUrl(activeMediaUrl, activeMediaKind)
       .then((gradients) => {
         if (cancelled) return
         setMagicGradients(gradients)
@@ -524,7 +557,7 @@ function BackgroundPanel() {
     return () => {
       cancelled = true
     }
-  }, [activeMediaUrl])
+  }, [activeMediaUrl, activeMediaKind])
 
   const applyMagicGradient = (g: MagicGradient) => {
     setImageTab(false)
@@ -541,7 +574,7 @@ function BackgroundPanel() {
     }
     setMagicLoading(true)
     try {
-      const extracted = await extractMagicGradientsFromUrl(activeMediaUrl)
+      const extracted = await extractMagicGradientsFromUrl(activeMediaUrl, activeMediaKind)
       setMagicGradients(extracted)
       if (extracted[0]) applyMagicGradient(extracted[0])
     } catch {
@@ -595,8 +628,10 @@ function BackgroundPanel() {
             disabled={!activeMediaUrl || magicLoading}
             title={
               !activeMediaUrl
-                ? 'Add a screenshot first to match its colors'
-                : 'Generate a gradient matched to the active screenshot'
+                ? 'Add a screenshot or video first to match its colors'
+                : activeMediaKind === 'video'
+                  ? 'Generate a gradient matched to the active video'
+                  : 'Generate a gradient matched to the active screenshot'
             }
             onClick={() => void matchScreenshot()}
           >
@@ -609,7 +644,7 @@ function BackgroundPanel() {
                 strokeLinejoin="round"
               />
             </svg>
-            {magicLoading ? 'Matching…' : 'Match screenshot'}
+            {magicLoading ? 'Matching…' : activeMediaKind === 'video' ? 'Match video' : 'Match screenshot'}
           </button>
           {magicGradients.length > 0 && (
             <div className="magic-swatches" role="group" aria-label="Matched screenshot gradients">
@@ -767,6 +802,11 @@ function ExtrasPanel() {
   const wm = s.watermark
   const anim = s.animation
   const noWatermark = !wm.text
+  const hasVideo = hasVideoMedia(s.media)
+  const videoDurations = Object.values(s.media)
+    .filter(isVideoMedia)
+    .map((m) => m.duration ?? DEFAULT_VIDEO_DURATION)
+  const videoExportLength = effectiveDuration(anim, videoDurations)
 
   return (
     <>
@@ -799,7 +839,7 @@ function ExtrasPanel() {
         />
       </Group>
 
-      <Group title="Animation" note="Enables video export">
+      <Group title="Animation" note={hasVideo && anim.preset === 'none' ? `Video length · ${videoExportLength}s` : 'Enables video export'}>
         <Choice
           cols={3}
           value={anim.preset}

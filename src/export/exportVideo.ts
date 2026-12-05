@@ -12,7 +12,7 @@ import { createContext, destroyContext, domToCanvas } from 'modern-screenshot'
 import { flushSync } from 'react-dom'
 import { frameTimes } from '../domain/animation'
 import { useEditor, type VideoFormat } from '../state/editorStore'
-import { withCapture } from './captureHooks'
+import { captureFilter, prepareFrame, withCapture } from './captureHooks'
 import { saveBlob } from './exportImage'
 
 const FPS: Record<VideoFormat, number> = { mp4: 30, webm: 30, gif: 15 }
@@ -20,14 +20,14 @@ const GIF_WIDTH = 720
 type Progress = (done: number, total: number) => void
 
 /**
- * Renders the stage once per frame: sets the playhead synchronously, then rasterizes the DOM.
+ * Renders the stage once per frame: sets the playhead synchronously, prepares video/3D screens for the
+ * frame timestamp via `prepareFrame`, then rasterizes the DOM.
  * Video codecs have no alpha here, so every frame is flattened onto white like JPEG exports.
- * 3D canvases are drawn once at the export ratio: the animation pose is a CSS transform around them,
- * so their pixels are the same in every frame.
  */
 async function renderFrames(
   node: HTMLElement,
   times: number[],
+  duration: number,
   size: { width: number; height: number },
   draw: (g: OffscreenCanvasRenderingContext2D, i: number) => Promise<void>,
   onProgress: Progress,
@@ -36,11 +36,17 @@ async function renderFrames(
   const g = canvas.getContext('2d', { willReadFrequently: true })!
   const scale = size.width / node.offsetWidth
   return withCapture(scale, async () => {
-    const ctx = await createContext(node, { width: node.offsetWidth, height: node.offsetHeight, scale })
+    const ctx = await createContext(node, {
+      width: node.offsetWidth,
+      height: node.offsetHeight,
+      scale,
+      filter: captureFilter,
+    })
     const { set } = useEditor.getState()
     try {
       for (let i = 0; i < times.length; i++) {
         flushSync(() => set({ playhead: times[i] }))
+        await prepareFrame(times[i] * duration)
         const frame = await domToCanvas(ctx)
         g.fillStyle = '#ffffff'
         g.fillRect(0, 0, size.width, size.height)
@@ -71,6 +77,7 @@ async function encodeVideo(node: HTMLElement, format: 'mp4' | 'webm', duration: 
     await renderFrames(
       node,
       frameTimes(duration, fps),
+      duration,
       size,
       async (g, i) => {
         if (!source) {
@@ -100,6 +107,7 @@ async function encodeGif(node: HTMLElement, duration: number, onProgress: Progre
   await renderFrames(
     node,
     frameTimes(duration, fps),
+    duration,
     size,
     async (g) => {
       const { data } = g.getImageData(0, 0, size.width, size.height)

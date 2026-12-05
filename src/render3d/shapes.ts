@@ -122,8 +122,11 @@ export function roundedSlab(w: number, h: number, r: number, depth: number, edge
 
 /** Fits a screen texture to a screen of `aspect` like CSS `object-fit: cover`. */
 export function fitScreen(tex: Texture, aspect: number) {
-  const img = tex.image as { width: number; height: number }
-  const { repeat, offset } = coverFit(img.width / img.height, aspect)
+  const img = tex.image as { width?: number; height?: number; videoWidth?: number; videoHeight?: number } | null
+  const width = img?.videoWidth || img?.width || 0
+  const height = img?.videoHeight || img?.height || 0
+  if (!width || !height) return
+  const { repeat, offset } = coverFit(width / height, aspect)
   tex.repeat.set(repeat[0], repeat[1])
   tex.offset.set(offset[0], offset[1])
 }

@@ -255,4 +255,55 @@ describe('extractMagicGradientsFromUrl', () => {
     assertValidGradients(remote)
     expect(createdImages[1].crossOrigin).toBe('anonymous')
   })
+
+  it('extracts gradients from a video frame and caches them by URL', async () => {
+    const canvasDims: { width: number; height: number }[] = []
+    let videosCreated = 0
+
+    vi.stubGlobal('document', {
+      createElement: (tag: string) => {
+        if (tag === 'video') {
+          videosCreated++
+          const video = {
+            videoWidth: 1920,
+            videoHeight: 1080,
+            muted: false,
+            playsInline: false,
+            preload: '',
+            crossOrigin: null as string | null,
+            onloadeddata: null as (() => void) | null,
+            onerror: null as (() => void) | null,
+            removeAttribute: () => {},
+            load: () => {},
+            set src(_value: string) {
+              queueMicrotask(() => video.onloadeddata?.())
+            },
+          }
+          return video
+        }
+        return {
+          width: 0,
+          height: 0,
+          getContext: () => ({
+            drawImage: (_source: unknown, _x: number, _y: number, w: number, h: number) => {
+              canvasDims.push({ width: w, height: h })
+            },
+            getImageData: (_x: number, _y: number, w: number, h: number) => ({
+              data: makeBuffer(w, h, () => [16, 185, 129, 255]),
+            }),
+          }),
+        }
+      },
+    })
+
+    const videoUrl = 'blob:http://localhost/test-video-1'
+    const first = await extractMagicGradientsFromUrl(videoUrl, 'video')
+    assertValidGradients(first)
+    expect(canvasDims[0]).toEqual({ width: 64, height: 36 })
+    expect(videosCreated).toBe(1)
+
+    const cached = await extractMagicGradientsFromUrl(videoUrl, 'video')
+    expect(cached).toBe(first)
+    expect(videosCreated).toBe(1)
+  })
 })

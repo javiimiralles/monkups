@@ -70,3 +70,20 @@ export function frameTimes(duration: number, fps: number): number[] {
   const n = Math.max(2, Math.round(duration * fps))
   return Array.from({ length: n }, (_, i) => i / (n - 1))
 }
+
+export const MIN_VIDEO_DURATION = 1
+export const MAX_VIDEO_DURATION = 30
+export const DEFAULT_VIDEO_DURATION = 4
+
+/**
+ * Effective duration in seconds for preview and video export.
+ * Active animation presets use `animation.duration`; when `preset === 'none'` and video screens are loaded,
+ * uses the longest video duration clamped to [MIN_VIDEO_DURATION, MAX_VIDEO_DURATION].
+ */
+export function effectiveDuration(animation: Animation, videoDurations: number[]): number {
+  if (animation.preset !== 'none') return animation.duration
+  const valid = videoDurations.filter((d) => Number.isFinite(d) && d > 0)
+  if (!valid.length) return animation.duration
+  const clamped = Math.min(MAX_VIDEO_DURATION, Math.max(MIN_VIDEO_DURATION, Math.max(...valid)))
+  return Math.round(clamped * 10) / 10
+}

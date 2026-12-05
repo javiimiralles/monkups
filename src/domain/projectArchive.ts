@@ -1,4 +1,4 @@
-import { restoreSettings, type MediaSize, type ProjectRecord, type Settings } from './project.ts'
+import { restoreSettings, type MediaSize, type ProjectRecord, type SavedScreenRecord, type Settings } from './project.ts'
 
 export const ARCHIVE_FORMAT = 'monkups-project' as const
 export const ARCHIVE_VERSION = 1 as const
@@ -7,6 +7,7 @@ export type SerializedScreen = {
   id: string
   media?: string
   mediaSize?: MediaSize
+  mediaDuration?: number
 }
 
 export type SerializedProject = {
@@ -110,6 +111,9 @@ export async function serializeProjectArchive(record: ProjectRecord): Promise<st
         const serialized: SerializedScreen = { id: s.id }
         if (s.media) serialized.media = await blobToDataUrl(s.media)
         if (s.mediaSize) serialized.mediaSize = s.mediaSize
+        if (typeof s.mediaDuration === 'number' && Number.isFinite(s.mediaDuration) && s.mediaDuration > 0) {
+          serialized.mediaDuration = s.mediaDuration
+        }
         return serialized
       }),
     )
@@ -205,9 +209,15 @@ export async function parseProjectArchive(json: string): Promise<ProjectRecord> 
       if (!isPlainObject(item) || typeof item.id !== 'string' || !item.id) {
         throw new Error(`Invalid project archive: "screens[${i}]" must have a non-empty string id.`)
       }
-      const entry: { id: string; media?: Blob; mediaSize?: MediaSize } = { id: item.id }
+      const entry: SavedScreenRecord = { id: item.id }
       if (item.media !== undefined) entry.media = dataUrlToBlob(item.media, `screens[${i}].media`)
       if (item.mediaSize !== undefined) entry.mediaSize = parseMediaSize(item.mediaSize, `screens[${i}].mediaSize`)
+      if (item.mediaDuration !== undefined) {
+        if (typeof item.mediaDuration !== 'number' || !Number.isFinite(item.mediaDuration) || item.mediaDuration <= 0) {
+          throw new Error(`Invalid project archive: "screens[${i}].mediaDuration" must be a positive number.`)
+        }
+        entry.mediaDuration = item.mediaDuration
+      }
       return entry
     })
   }

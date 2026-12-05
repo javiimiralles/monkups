@@ -191,6 +191,23 @@ describe('savedMedia', () => {
     }
     expect(savedMedia(record, settings.screens)).toEqual({ a: { blob, size } })
   })
+
+  it('preserves valid mediaDuration for video screens and ignores invalid durations', () => {
+    const settings = restoreSettings({})
+    const videoBlob = new Blob(['v'], { type: 'video/mp4' })
+    const record: ProjectRecord = {
+      ...base,
+      settings,
+      screens: [
+        { id: 'v1', media: videoBlob, mediaSize: { width: 1280, height: 720 }, mediaDuration: 6.5 },
+        { id: 'v2', media: videoBlob, mediaSize: { width: 1280, height: 720 }, mediaDuration: Number.NaN },
+      ],
+    }
+    expect(savedMedia(record, settings.screens)).toEqual({
+      v1: { blob: videoBlob, size: { width: 1280, height: 720 }, duration: 6.5 },
+      v2: { blob: videoBlob, size: { width: 1280, height: 720 } },
+    })
+  })
 })
 
 describe('sortProjects', () => {
