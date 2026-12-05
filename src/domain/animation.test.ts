@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { ANIMATION_PRESETS, IDENTITY, frameTimes, poseAt, poseCss } from './animation'
+import {
+  ANIMATION_PRESETS,
+  CAMERA_ANIMATION_IDENTITY,
+  IDENTITY,
+  cameraAnimationAt,
+  frameTimes,
+  poseAt,
+  poseCss,
+} from './animation'
 import { DEFAULT_SETTINGS, restoreSettings } from './project'
 
 describe('poseAt', () => {
@@ -56,5 +64,73 @@ describe('restoreSettings', () => {
   it('fills settings added after a project was saved', () => {
     const { animation, ...older } = DEFAULT_SETTINGS
     expect(restoreSettings(older).animation).toEqual(animation)
+  })
+})
+
+describe('cameraAnimationAt', () => {
+  it('returns neutral deltas for None', () => {
+    expect(cameraAnimationAt('none', 0)).toEqual(CAMERA_ANIMATION_IDENTITY)
+    expect(cameraAnimationAt('none', 0.5)).toEqual(CAMERA_ANIMATION_IDENTITY)
+    expect(cameraAnimationAt('none', 1)).toEqual(CAMERA_ANIMATION_IDENTITY)
+  })
+
+  it('zooms in smoothly from resting pose and zooms out back to resting pose', () => {
+    const inStart = cameraAnimationAt('zoom-in', 0)
+    const inEnd = cameraAnimationAt('zoom-in', 1)
+    expect(inStart).toEqual(CAMERA_ANIMATION_IDENTITY)
+    expect(inEnd.zoom).toBeGreaterThan(1.2)
+    expect(inEnd.dAzimuth).not.toBe(0)
+
+    const outStart = cameraAnimationAt('zoom-out', 0)
+    const outEnd = cameraAnimationAt('zoom-out', 1)
+    expect(outStart.zoom).toBeGreaterThan(1.2)
+    expect(outEnd).toEqual(CAMERA_ANIMATION_IDENTITY)
+  })
+
+  it('descends camera elevation smoothly during pan-down', () => {
+    const start = cameraAnimationAt('pan-down', 0)
+    const mid = cameraAnimationAt('pan-down', 0.5)
+    const end = cameraAnimationAt('pan-down', 1)
+    expect(start.dElevation).toBeGreaterThan(mid.dElevation)
+    expect(mid.dElevation).toBeGreaterThan(end.dElevation)
+    expect(start.dElevation).toBeGreaterThan(0)
+    expect(end.dElevation).toBeLessThan(0)
+  })
+
+  it('orbits azimuth and elevation in 3D during tilt', () => {
+    expect(cameraAnimationAt('tilt', 0)).toEqual(CAMERA_ANIMATION_IDENTITY)
+    const end = cameraAnimationAt('tilt', 1)
+    expect(Math.abs(end.dAzimuth)).toBeGreaterThan(15)
+    expect(end.dElevation).toBeGreaterThan(0)
+  })
+
+  it('reveals from zoomed-out turned pose with closed lid and settles at rest for pop', () => {
+    const start = cameraAnimationAt('pop', 0)
+    const end = cameraAnimationAt('pop', 1)
+    expect(start.zoom).toBeLessThan(1)
+    expect(start.dAzimuth).not.toBe(0)
+    expect(start.dLidAngle).toBeLessThan(0)
+    expect(end.zoom).toBeCloseTo(1)
+    expect(end.dAzimuth).toBeCloseTo(0)
+    expect(end.dElevation).toBeCloseTo(0)
+    expect(end.dLidAngle).toBeCloseTo(0)
+  })
+
+  it('loops float seamlessly so start and end frames match', () => {
+    const start = cameraAnimationAt('float', 0)
+    const quarter = cameraAnimationAt('float', 0.25)
+    const mid = cameraAnimationAt('float', 0.5)
+    const end = cameraAnimationAt('float', 1)
+    expect(quarter.dAzimuth).not.toBeCloseTo(0)
+    expect(mid.dElevation).toBeGreaterThan(0)
+    expect(end.dAzimuth).toBeCloseTo(start.dAzimuth)
+    expect(end.dElevation).toBeCloseTo(start.dElevation)
+    expect(end.zoom).toBeCloseTo(start.zoom)
+    expect(end.dLidAngle).toBeCloseTo(start.dLidAngle)
+  })
+
+  it('clamps out-of-range playhead times safely', () => {
+    expect(cameraAnimationAt('zoom-in', -0.5)).toEqual(cameraAnimationAt('zoom-in', 0))
+    expect(cameraAnimationAt('zoom-in', 1.5)).toEqual(cameraAnimationAt('zoom-in', 1))
   })
 })

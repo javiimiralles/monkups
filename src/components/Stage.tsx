@@ -13,6 +13,7 @@ import { backgroundCss, frameSize, sceneLayer, shadowCss } from '../domain/scene
 import { IDENTITY, ZOOM_PRESETS, poseAt, poseCss } from '../domain/animation'
 import { fontFamily, overlayPx, type Overlay } from '../domain/overlays'
 import { rotationCss, stylePad } from '../domain/styles'
+import { presetAngles } from '../render3d/angles'
 import { MAX_SCREENS, selectedScreenId, useEditor } from '../state/editorStore'
 import { Device3D } from './Device3D'
 import { DeviceFrame } from './DeviceFrame'
@@ -83,12 +84,13 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
   // The pose wrapper hugs the composition, so the zoom focus is a percentage of what is shown.
   const group = bounds(rects)
 
-  // Realistic devices take their angle from the 3D camera, so the static rotation leaves them upright.
+  // Realistic devices take their angle and animations from the 3D WebGL camera, not flat 2D CSS transforms.
   const realistic = screens.map((s) => getDevice(s.deviceId).kind === '3d')
-  const tilt = (i: number) => {
-    const r = realistic[i] ? { x: 0, y: 0, z: 0 } : rotation
-    return { x: pose.rx + r.x, y: pose.ry + r.y, z: pose.rz + r.z }
-  }
+  const anyRealistic = realistic.some(Boolean)
+  const tilt = (i: number) =>
+    realistic[i]
+      ? { x: 0, y: 0, z: 0 }
+      : { x: pose.rx + rotation.x, y: pose.ry + rotation.y, z: pose.rz + rotation.z }
 
   const frame = (i: number) => {
     const s = screens[i]
@@ -99,6 +101,10 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
           model={device.model!}
           angle={s.angle}
           color={s.color}
+          camera={s.camera}
+          lidAngle={s.lidAngle}
+          animationPreset={animation.preset}
+          playhead={playhead}
           src={media[s.id]?.url}
           width={rects[i].width}
           height={rects[i].height}
@@ -214,12 +220,13 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
             {sceneBack}
             {single ? (
               // A lone screen keeps the one-device structure: flex-centred, one transform summing pose and rotation.
+              // Realistic 3D devices animate through their WebGL camera instead of flat 2D CSS transforms.
               <div
                 style={{
                   left: rects[0].x - (width - rects[0].width) / 2,
                   top: rects[0].y - (height - rects[0].height) / 2,
-                  transform: poseCss({ ...pose, rx: tilt(0).x, ry: tilt(0).y, rz: tilt(0).z }),
-                  transformOrigin: focus,
+                  transform: realistic[0] ? undefined : poseCss({ ...pose, rx: tilt(0).x, ry: tilt(0).y, rz: tilt(0).z }),
+                  transformOrigin: realistic[0] ? undefined : focus,
                 }}
               >
                 {frame(0)}
@@ -232,8 +239,8 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
                   top: group.y,
                   width: group.width,
                   height: group.height,
-                  transform: poseCss({ ...pose, rx: 0, ry: 0, rz: 0 }),
-                  transformOrigin: focus,
+                  transform: anyRealistic ? undefined : poseCss({ ...pose, rx: 0, ry: 0, rz: 0 }),
+                  transformOrigin: anyRealistic ? undefined : focus,
                 }}
               >
                 {screens.map((s, i) => (
@@ -244,7 +251,13 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
                       left: rects[i].x - group.x,
                       top: rects[i].y - group.y,
                       // Nested perspective rotations do not compose, so the pose angles join the static rotation here.
-                      transform: rotationCss(tilt(i)),
+                      // In mixed 2D+3D scenes, 2D screens take the full 2D pose locally while 3D screens animate in WebGL.
+                      transform: realistic[i]
+                        ? undefined
+                        : anyRealistic
+                          ? poseCss({ ...pose, rx: tilt(i).x, ry: tilt(i).y, rz: tilt(i).z })
+                          : rotationCss(tilt(i)),
+                      transformOrigin: !realistic[i] && anyRealistic ? focus : undefined,
                     }}
                   >
                     {frame(i)}
@@ -283,15 +296,27 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
             fit={fit}
             items={[
               ...(hasMedia ? screens : []).map(
-                (s, i): SelectionItem => ({
-                  id: s.id,
-                  label: `Screen ${i + 1}`,
-                  rect: rects[i],
-                  selected: s.id === selectedScreenId(selection),
-                  onSelect: () => set({ selection: { kind: 'screen', id: s.id } }),
-                  // A drag moves the screen off its layout slot; the preset stays the base.
-                  onMove: (ddx, ddy) => setScreen(s.id, { dx: s.dx + (ddx / width) * 100, dy: s.dy + (ddy / height) * 100 }),
-                }),
+                (s, i): SelectionItem => {
+                  const device = getDevice(s.deviceId)
+                  const preset = device.kind === '3d' ? presetAngles(device.model!, s.angle) : null
+                  return {
+                    id: s.id,
+                    label: `Screen ${i + 1}`,
+                    rect: rects[i],
+                    selected: s.id === selectedScreenId(selection),
+                    onSelect: () => set({ selection: { kind: 'screen', id: s.id } }),
+                    // A drag moves the screen off its layout slot; the preset stays the base.
+                    onMove: (ddx, ddy) => setScreen(s.id, { dx: s.dx + (ddx / width) * 100, dy: s.dy + (ddy / height) * 100 }),
+                    // Shift+drag orbits realistic 3D cameras directly on the stage without affecting normal dragging.
+                    orbit: preset
+                      ? {
+                          azimuth: s.camera?.azimuth ?? preset.azimuth,
+                          elevation: s.camera?.elevation ?? preset.elevation,
+                          onChange: (azimuth, elevation) => setScreen(s.id, { camera: { azimuth, elevation } }),
+                        }
+                      : undefined,
+                  }
+                },
               ),
               // The overlay being edited takes the pointer itself, so its box steps aside.
               ...overlays.flatMap((o): SelectionItem[] => {
@@ -350,6 +375,8 @@ export type SelectionItem = {
   /** Called once when the corner handle is released, with the width change in stage pixels. */
   onResize?: (dw: number, proportional: boolean) => void
   onEdit?: () => void
+  /** Optional 3D camera orbit controller triggered via Shift+drag on realistic 3D devices. */
+  orbit?: { azimuth: number; elevation: number; onChange: (azimuth: number, elevation: number) => void }
 }
 
 type TextLike = Exclude<Overlay, { kind: 'logo' }>
@@ -463,6 +490,7 @@ function SelectionLayer({ items, fit }: { items: SelectionItem[]; fit: number })
 
 function SelectionBox({ item, fit }: { item: SelectionItem; fit: number }) {
   const drag = useRef<{ x: number; y: number } | null>(null)
+  const orbit = useRef<{ x: number; y: number; az: number; el: number } | null>(null)
   const [offset, setOffset] = useState({ x: 0, y: 0 })
   const resize = useRef<number | null>(null)
   const [grow, setGrow] = useState(0)
@@ -481,6 +509,10 @@ function SelectionBox({ item, fit }: { item: SelectionItem; fit: number }) {
   ].join(' ')
 
   const end = (e: ReactPointerEvent) => {
+    if (orbit.current) {
+      orbit.current = null
+      return
+    }
     if (!drag.current) return
     const dx = (e.clientX - drag.current.x) / fit
     const dy = (e.clientY - drag.current.y) / fit
@@ -507,10 +539,22 @@ function SelectionBox({ item, fit }: { item: SelectionItem; fit: number }) {
       onPointerDown={(e) => {
         if (e.button !== 0) return
         item.onSelect()
-        drag.current = { x: e.clientX, y: e.clientY }
+        if (e.shiftKey && item.orbit) {
+          orbit.current = { x: e.clientX, y: e.clientY, az: item.orbit.azimuth, el: item.orbit.elevation }
+        } else {
+          drag.current = { x: e.clientX, y: e.clientY }
+        }
         e.currentTarget.setPointerCapture(e.pointerId)
       }}
       onPointerMove={(e) => {
+        if (orbit.current && item.orbit) {
+          const dx = e.clientX - orbit.current.x
+          const dy = e.clientY - orbit.current.y
+          const az = Math.max(-180, Math.min(180, Math.round(orbit.current.az - dx * 0.45)))
+          const el = Math.max(-45, Math.min(85, Math.round(orbit.current.el + dy * 0.35)))
+          item.orbit.onChange(az, el)
+          return
+        }
         if (drag.current) setOffset({ x: e.clientX - drag.current.x, y: e.clientY - drag.current.y })
       }}
       onPointerUp={end}

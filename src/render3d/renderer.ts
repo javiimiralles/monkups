@@ -24,19 +24,27 @@ import {
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { HorizontalBlurShader } from 'three/addons/shaders/HorizontalBlurShader.js'
 import { VerticalBlurShader } from 'three/addons/shaders/VerticalBlurShader.js'
-import type { AnglePreset, DeviceColor, DeviceModel } from './angles'
-import { applyFraming, framing, type Framing } from './fit'
+import { DEFAULT_LID_ANGLE, clampLidAngle, type AnglePreset, type CameraAngles, type DeviceColor, type DeviceModel } from './angles'
+import { applyFraming, framing, type Framing, type FramingOptions } from './fit'
 import { buildLaptop } from './laptop'
 import { buildPhone } from './phone'
 import { disposeTree, type DeviceMesh } from './shapes'
 
 export { projectedAspect } from './fit'
-export type { AnglePreset, DeviceColor, DeviceModel } from './angles'
+export type { AnglePreset, CameraAngles, DeviceColor, DeviceModel } from './angles'
 
 export interface RenderOptions {
   model: DeviceModel
   angle: AnglePreset
   color: DeviceColor
+  /** Custom camera angles in degrees; omitted fields fall back to `angle` preset. */
+  camera?: Partial<CameraAngles>
+  /** Laptop lid opening angle in degrees (defaults to DEFAULT_LID_ANGLE). */
+  lidAngle?: number
+  /** Camera zoom factor (> 1 zooms in, < 1 zooms out; defaults to 1). */
+  zoom?: number
+  /** Resting pose used to keep framing center & scale stable during 3D camera animations. */
+  stableBounds?: FramingOptions['stableBounds']
   /**
    * Decoded screenshot. Not a 2D canvas: GPU-accelerated canvases above ~2048 px upload as black
    * in Chrome/ANGLE (measured in the T1 spike), while images and blob-decoded ImageBitmaps work.
@@ -232,11 +240,20 @@ export function createDeviceRenderer(
         d.mesh.setScreen(d.tex)
       }
 
-      const f = framing(opts.model, opts.angle)
+      const lidAngle = opts.model === 'laptop' ? clampLidAngle(opts.lidAngle ?? DEFAULT_LID_ANGLE) : DEFAULT_LID_ANGLE
+      const f = framing(opts.model, opts.angle, {
+        camera: opts.camera,
+        lidAngle,
+        zoom: opts.zoom,
+        stableBounds: opts.stableBounds,
+      })
       d.mesh.group.rotation.x = f.tilt
+      d.mesh.setLidAngle?.(lidAngle)
       d.mesh.setColor(opts.color)
 
-      const key = `${opts.model}|${opts.angle}|${opts.color}`
+      // Contact shadow depends only on device geometry (model, floor tilt, and laptop lid opening), not camera orbit.
+      const lidKey = opts.model === 'laptop' ? lidAngle.toFixed(2) : ''
+      const key = `${opts.model}|${f.tilt.toFixed(4)}|${lidKey}`
       if (key !== shadowKey) {
         shadowKey = key
         d.mesh.group.updateMatrixWorld(true)

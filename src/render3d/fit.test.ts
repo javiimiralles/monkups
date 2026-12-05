@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
-import { ANGLE_PRESETS } from './angles'
+import { ANGLE_PRESETS, DEFAULT_LID_ANGLE } from './angles'
 import { applyFraming, framing, projectedAspect } from './fit'
 import { LAPTOP, laptopBounds } from './laptop'
 import { PHONE } from './phone'
@@ -51,5 +51,78 @@ describe('framing', () => {
     expect(cam.view!.width / cam.view!.height).toBeCloseTo(2)
     applyFraming(cam, f, 0.25)
     expect(cam.view!.width / cam.view!.height).toBeCloseTo(0.25)
+  })
+
+  it('recomputes laptop bounds accurately for custom lid angles', () => {
+    expect(laptopBounds()).toEqual(laptopBounds(DEFAULT_LID_ANGLE))
+
+    const closed = laptopBounds(0)
+    const upright = laptopBounds(90)
+    const wide = laptopBounds(135)
+
+    const maxY = (pts: [number, number, number][]) => Math.max(...pts.map((p) => p[1]))
+    const minZ = (pts: [number, number, number][]) => Math.min(...pts.map((p) => p[2]))
+
+    // Closed lid lies flat on the base; upright lid reaches full vertical height; wide lid leans further back.
+    expect(maxY(closed)).toBeLessThan(LAPTOP.baseH + LAPTOP.lidT + 5)
+    expect(maxY(upright)).toBeGreaterThan(LAPTOP.lidH + LAPTOP.baseH)
+    expect(maxY(upright)).toBeGreaterThan(maxY(wide))
+    expect(minZ(wide)).toBeLessThan(minZ(laptopBounds(DEFAULT_LID_ANGLE)))
+  })
+
+  it('keeps every corner inside the framed region for custom camera angles and lid angles', () => {
+    const cameras = [
+      { azimuth: -160, elevation: 25 },
+      { azimuth: -90, elevation: 15 },
+      { azimuth: 45, elevation: -30 },
+      { azimuth: 135, elevation: 75 },
+    ]
+    for (const camera of cameras) {
+      for (const lidAngle of [0, 90, 130]) {
+        const f = framing('laptop', 'front', { camera, lidAngle })
+        for (const p of laptopBounds(lidAngle)) {
+          const q = new Vector3(...p).project(f.camera)
+          expect(q.x).toBeGreaterThanOrEqual(f.region.minX)
+          expect(q.x).toBeLessThanOrEqual(f.region.maxX)
+          expect(q.y).toBeGreaterThanOrEqual(f.region.minY)
+          expect(q.y).toBeLessThanOrEqual(f.region.maxY)
+        }
+      }
+    }
+  })
+
+  it('scales the framed NDC region by zoom while preserving aspect ratio', () => {
+    const base = framing('phone', 'three-quarter-left')
+    const zoomedIn = framing('phone', 'three-quarter-left', { zoom: 1.5 })
+    const zoomedOut = framing('phone', 'three-quarter-left', { zoom: 0.7 })
+
+    const width = (f: ReturnType<typeof framing>) => f.region.maxX - f.region.minX
+    expect(width(zoomedIn)).toBeCloseTo(width(base) / 1.5)
+    expect(width(zoomedOut)).toBeCloseTo(width(base) / 0.7)
+    expect(zoomedIn.aspect).toBeCloseTo(base.aspect)
+    expect(zoomedOut.aspect).toBeCloseTo(base.aspect)
+  })
+
+  it('anchors animated framing on stableBounds so layout aspect never jumps while footprint tracks lid angle', () => {
+    const baseCamera = { azimuth: -30, elevation: 18 }
+    const staticFrame = framing('laptop', 'front', { camera: baseCamera, lidAngle: 106 })
+    const identityAnim = framing('laptop', 'front', {
+      camera: baseCamera,
+      lidAngle: 106,
+      zoom: 1,
+      stableBounds: { camera: baseCamera, lidAngle: 106 },
+    })
+    expect(identityAnim.region).toEqual(staticFrame.region)
+    expect(identityAnim.aspect).toBeCloseTo(staticFrame.aspect)
+
+    const midAnim = framing('laptop', 'front', {
+      camera: { azimuth: -54, elevation: 30 },
+      lidAngle: 72,
+      zoom: 0.8,
+      stableBounds: { camera: baseCamera, lidAngle: 106 },
+    })
+    // Aspect stays locked to the resting pose while footprint follows the partially closed lid.
+    expect(midAnim.aspect).toBeCloseTo(staticFrame.aspect)
+    expect(midAnim.footprint[2]).toBeGreaterThan(staticFrame.footprint[2])
   })
 })

@@ -9,7 +9,7 @@ import {
   SRGBColorSpace,
   type Texture,
 } from 'three'
-import { deviceColors, type DeviceColor, type Vec3 } from './angles'
+import { DEFAULT_LID_ANGLE, clampLidAngle, deviceColors, type DeviceColor, type Vec3 } from './angles'
 import { blackGlass, disposeTree, flatPanel, roundedSlab, screenGlass, showScreen, type DeviceMesh } from './shapes'
 
 /** Laptop dimensions in millimetres (a 14" aluminium unibody laptop). */
@@ -29,9 +29,15 @@ const SCREEN_W = LAPTOP.w - 14
 const SCREEN_H = SCREEN_W / 1.54
 const PIVOT = { y: LAPTOP.baseH + 1.2, z: -LAPTOP.d / 2 + 3.4 }
 
+/** Converts a lid opening angle (degrees from closed) to its backward lean from vertical, in radians. */
+export function lidLeanRad(lidAngleDeg: number = DEFAULT_LID_ANGLE): number {
+  return ((clampLidAngle(lidAngleDeg) - 90) * Math.PI) / 180
+}
+
 /** Corners of the base and the open lid; base bottom at y = 0, keyboard facing +Y, screen facing +Z. */
-export function laptopBounds(): Vec3[] {
-  const { w, d, baseH, lidH, lidT, lean } = LAPTOP
+export function laptopBounds(lidAngleDeg: number = DEFAULT_LID_ANGLE): Vec3[] {
+  const { w, d, baseH, lidH, lidT } = LAPTOP
+  const lean = lidLeanRad(lidAngleDeg)
   const pts: Vec3[] = []
   const c = Math.cos(-lean)
   const s = Math.sin(-lean)
@@ -209,6 +215,9 @@ export function buildLaptop(): DeviceMesh {
     setScreen(tex) {
       current = tex
       showScreen(screen, tex, SCREEN_W / SCREEN_H)
+    },
+    setLidAngle(deg: number) {
+      lid.rotation.x = -lidLeanRad(deg)
     },
     dispose: () => disposeTree(group, current),
   }

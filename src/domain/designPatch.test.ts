@@ -40,6 +40,34 @@ describe('DesignPatchSchema', () => {
       }).success,
     ).toBe(false)
   })
+
+  it('validates 3D camera orbit and laptop lidAngle bounds', () => {
+    expect(
+      DesignPatchSchema.safeParse({
+        screens: [{ deviceId: 'laptop-3d', camera: { azimuth: -45, elevation: 30 }, lidAngle: 120 }],
+      }).success,
+    ).toBe(true)
+    expect(
+      DesignPatchSchema.safeParse({
+        screens: [{ deviceId: 'laptop-3d', camera: { azimuth: 200, elevation: 10 } }],
+      }).success,
+    ).toBe(false)
+    expect(
+      DesignPatchSchema.safeParse({
+        screens: [{ deviceId: 'phone-3d', camera: { azimuth: 0, elevation: 90 } }],
+      }).success,
+    ).toBe(false)
+    expect(
+      DesignPatchSchema.safeParse({
+        screens: [{ deviceId: 'laptop-3d', lidAngle: 145 }],
+      }).success,
+    ).toBe(false)
+    expect(
+      DesignPatchSchema.safeParse({
+        screens: [{ deviceId: 'laptop-3d', lidAngle: -5 }],
+      }).success,
+    ).toBe(false)
+  })
 })
 
 describe('applyDesignPatch', () => {
@@ -101,6 +129,34 @@ describe('applyDesignPatch', () => {
     expect(kept.screens[0]).toMatchObject({ browserUrl: 'https://monkups.app', browserTitle: 'Monkups' })
     expect(kept.screens[1].browserUrl).toBe('')
   })
+
+  it('applies, preserves, and resets 3D camera and lidAngle on screens', () => {
+    const custom = applyDesignPatch(
+      design,
+      parse({
+        screens: [{ deviceId: 'laptop-3d', camera: { azimuth: 42, elevation: 24 }, lidAngle: 125 }],
+      }),
+    )
+    expect(custom.screens[0]).toMatchObject({
+      deviceId: 'laptop-3d',
+      camera: { azimuth: 42, elevation: 24 },
+      lidAngle: 125,
+    })
+
+    // Unrelated updates keep custom camera and lidAngle intact.
+    const recolored = applyDesignPatch(custom, parse({ screens: [{ deviceId: 'laptop-3d', color: 'space-black' }] }))
+    expect(recolored.screens[0]).toMatchObject({
+      color: 'space-black',
+      camera: { azimuth: 42, elevation: 24 },
+      lidAngle: 125,
+    })
+
+    // Switching to an angle preset without passing camera clears the stale custom camera.
+    const resetAngle = applyDesignPatch(recolored, parse({ screens: [{ deviceId: 'laptop-3d', angle: 'top' }] }))
+    expect(resetAngle.screens[0].angle).toBe('top')
+    expect(resetAngle.screens[0].camera).toBeUndefined()
+    expect(resetAngle.screens[0].lidAngle).toBe(125)
+  })
 })
 
 describe('describeDesign', () => {
@@ -120,5 +176,14 @@ describe('describeDesign', () => {
     )
     const out = describeDesign(withBrowser, {})
     expect(out.screens[0]).toMatchObject({ browserUrl: 'https://monkups.app', browserTitle: 'Docs' })
+  })
+
+  it('includes 3D camera and lidAngle on described screens', () => {
+    const with3d = applyDesignPatch(
+      design,
+      parse({ screens: [{ deviceId: 'laptop-3d', camera: { azimuth: -30, elevation: 20 }, lidAngle: 95 }] }),
+    )
+    const out = describeDesign(with3d, {})
+    expect(out.screens[0]).toMatchObject({ camera: { azimuth: -30, elevation: 20 }, lidAngle: 95 })
   })
 })
