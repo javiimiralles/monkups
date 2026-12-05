@@ -11,6 +11,8 @@ import {
 } from '../domain/devices'
 import {
   GRADIENT_PRESETS,
+  MESH_PRESETS,
+  PATTERNS,
   RADIUS_PRESETS,
   RATIOS,
   SCENES,
@@ -56,6 +58,7 @@ import {
 import {
   DevicePreview,
   FillPreview,
+  PatternPreview,
   RadiusPreview,
   RatioPreview,
   ScenePreview,
@@ -146,11 +149,12 @@ function Range({
   disabled?: boolean
   onChange: (v: number) => void
 }) {
+  const displayValue = format ? format(value) : `${value}${unit}`
   return (
     <label className="range">
       <span className="range-head">
         {label}
-        <output>{format ? format(value) : `${value}${unit}`}</output>
+        <output>{displayValue}</output>
       </span>
       <input
         type="range"
@@ -158,6 +162,7 @@ function Range({
         max={max}
         step={step}
         value={value}
+        aria-valuetext={format || unit ? displayValue : undefined}
         disabled={disabled}
         onChange={(e) => onChange(+e.target.value)}
       />
@@ -873,16 +878,22 @@ function BackgroundPanel() {
   }
 
   const kinds = {
-    transparent: { kind: 'transparent' },
-    solid: { kind: 'solid', color: '#1e1e1e' },
-    gradient: { kind: 'gradient', from: GRADIENT_PRESETS[0][0], to: GRADIENT_PRESETS[0][1], angle: 135 },
-  } as const
+    transparent: { kind: 'transparent' as const },
+    solid: { kind: 'solid' as const, color: '#1e1e1e' },
+    gradient: { kind: 'gradient' as const, from: GRADIENT_PRESETS[0][0], to: GRADIENT_PRESETS[0][1], angle: 135 },
+    mesh: {
+      kind: 'mesh' as const,
+      base: MESH_PRESETS[0].base,
+      colors: [...MESH_PRESETS[0].colors] as [string, string, string, string],
+      angle: 0,
+    },
+  }
 
   return (
     <>
       <Group title="Fill">
         <Choice<keyof typeof kinds | 'image'>
-          cols={4}
+          cols={3}
           value={imageTab ? 'image' : bg.kind}
           options={[
             { value: 'transparent', label: 'None', preview: <FillPreview background={kinds.transparent} /> },
@@ -897,6 +908,11 @@ function BackgroundPanel() {
               preview: <FillPreview background={bg.kind === 'gradient' ? bg : kinds.gradient} />,
             },
             {
+              value: 'mesh',
+              label: 'Mesh',
+              preview: <FillPreview background={bg.kind === 'mesh' ? bg : kinds.mesh} />,
+            },
+            {
               value: 'image',
               label: 'Image',
               preview: bg.kind === 'image' ? <FillPreview background={bg} /> : <span className="thumb thumb-photo" aria-hidden="true" />,
@@ -905,6 +921,17 @@ function BackgroundPanel() {
           onChange={(kind) => {
             if (kind === 'image') return setImageTab(true)
             setImageTab(false)
+            if (kind === 'mesh') {
+              s.set({
+                background: {
+                  kind: 'mesh',
+                  base: kinds.mesh.base,
+                  colors: [...kinds.mesh.colors] as [string, string, string, string],
+                  angle: kinds.mesh.angle,
+                },
+              })
+              return
+            }
             s.set({ background: { ...kinds[kind] } })
           }}
         />
@@ -1017,6 +1044,69 @@ function BackgroundPanel() {
           </>
         )}
 
+        {!imageTab && bg.kind === 'mesh' && (
+          <>
+            <div className="swatches" role="group" aria-label="Mesh presets">
+              {MESH_PRESETS.map((preset) => (
+                <button
+                  key={preset.name}
+                  type="button"
+                  title={preset.name}
+                  aria-label={`Mesh preset ${preset.name}`}
+                  aria-pressed={
+                    bg.base.toLowerCase() === preset.base.toLowerCase() &&
+                    preset.colors.every((c, i) => bg.colors[i].toLowerCase() === c.toLowerCase())
+                  }
+                  className="swatch"
+                  style={{ background: backgroundCss({ kind: 'mesh', base: preset.base, colors: preset.colors, angle: 0 }) }}
+                  onClick={() =>
+                    s.set({
+                      background: {
+                        kind: 'mesh',
+                        base: preset.base,
+                        colors: [...preset.colors] as [string, string, string, string],
+                        angle: bg.angle ?? 0,
+                      },
+                    })
+                  }
+                />
+              ))}
+            </div>
+            <label className="color">
+              Base
+              <input
+                type="color"
+                value={bg.base}
+                onChange={(e) => s.set({ background: { ...bg, base: e.target.value } })}
+              />
+            </label>
+            <div className="pair">
+              {bg.colors.map((c, i) => (
+                <label className="color" key={i}>
+                  Color {i + 1}
+                  <input
+                    type="color"
+                    value={c}
+                    onChange={(e) => {
+                      const colors = [...bg.colors] as [string, string, string, string]
+                      colors[i] = e.target.value
+                      s.set({ background: { ...bg, colors } })
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+            <Range
+              label="Angle"
+              unit="°"
+              value={bg.angle ?? 0}
+              min={0}
+              max={360}
+              onChange={(angle) => s.set({ background: { ...bg, angle } })}
+            />
+          </>
+        )}
+
         {imageTab && (
           <>
             <button className="upload" onClick={() => bgFileRef.current?.click()}>
@@ -1060,6 +1150,55 @@ function BackgroundPanel() {
           />
         </Group>
       )}
+
+      <Group title="Texture">
+        <Choice
+          cols={3}
+          value={s.pattern.kind}
+          options={PATTERNS.map((p) => ({
+            value: p.id,
+            label: p.label,
+            preview: <PatternPreview kind={p.id} background={backgroundCss(bg)} color={s.pattern.color} />,
+          }))}
+          onChange={(kind) => s.set({ pattern: { ...s.pattern, kind } })}
+        />
+        {s.pattern.kind !== 'none' && (
+          <>
+            <label className="color">
+              Color
+              <input
+                type="color"
+                value={s.pattern.color}
+                onChange={(e) => s.set({ pattern: { ...s.pattern, color: e.target.value } })}
+              />
+            </label>
+            <Range
+              label="Opacity"
+              unit="%"
+              value={s.pattern.opacity}
+              min={0}
+              max={100}
+              onChange={(opacity) => s.set({ pattern: { ...s.pattern, opacity } })}
+            />
+            <Range
+              label="Scale"
+              unit="px"
+              value={s.pattern.scale}
+              min={16}
+              max={96}
+              onChange={(scale) => s.set({ pattern: { ...s.pattern, scale } })}
+            />
+          </>
+        )}
+        <Range
+          label="Film grain"
+          unit="%"
+          value={s.grain}
+          min={0}
+          max={100}
+          onChange={(grain) => s.set({ grain })}
+        />
+      </Group>
 
       <Group title="Scene">
         <Choice

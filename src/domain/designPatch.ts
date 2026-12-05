@@ -4,7 +4,7 @@ import { DEVICES } from './devices.ts'
 import { LAYOUT_PRESETS } from './layout.ts'
 import { FONTS, newOverlay, type Overlay } from './overlays.ts'
 import { MAX_SCREENS, newScreen, type MediaSize, type Settings } from './project.ts'
-import { RATIOS, SCENES } from './scene.ts'
+import { PATTERNS, RATIOS, SCENES } from './scene.ts'
 import { FRAME_STYLES } from './styles.ts'
 import { ANGLE_PRESETS, DEVICE_COLORS } from '../render3d/angles.ts'
 
@@ -138,8 +138,24 @@ export const DesignPatchSchema = z.strictObject({
       z.strictObject({ kind: z.literal('transparent') }),
       z.strictObject({ kind: z.literal('solid'), color }),
       z.strictObject({ kind: z.literal('gradient'), from: color, to: color, angle: z.number().min(0).max(360) }),
+      z.strictObject({
+        kind: z.literal('mesh'),
+        base: color,
+        colors: z.tuple([color, color, color, color]),
+        angle: z.number().min(0).max(360).optional(),
+      }),
     ])
     .optional(),
+  pattern: z
+    .strictObject({
+      kind: ids(PATTERNS),
+      opacity: percent,
+      scale: z.number().min(16).max(96),
+      color,
+    })
+    .optional()
+    .describe('Geometric background pattern overlaid on the background'),
+  grain: percent.optional().describe('Photographic film grain intensity, 0-100%'),
   scene: z.strictObject({ kind: ids(SCENES), opacity: percent }).optional().describe('Light and shadow effect'),
   watermark: z
     .strictObject({ text: z.string().max(80), position: z.enum(['bottom-right', 'bottom-left', 'top-right', 'top-left']), opacity: percent })

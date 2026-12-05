@@ -10,7 +10,7 @@ import {
 import { computeScreenRects, computeSnap, type SnapGuide } from '../domain/alignment'
 import { getDevice } from '../domain/devices'
 import { type Rect } from '../domain/layout'
-import { backgroundCss, frameSize, sceneLayer, shadowCss } from '../domain/scene'
+import { backgroundCss, frameSize, grainCss, patternLayer, sceneLayer, shadowCss } from '../domain/scene'
 import { IDENTITY, ZOOM_PRESETS, poseAt, poseCss } from '../domain/animation'
 import {
   arrowGeometry,
@@ -50,6 +50,8 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
     rotation,
     shadow,
     background,
+    pattern,
+    grain,
     scene,
     watermark,
     animation,
@@ -173,6 +175,8 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
     )
   }
 
+  const pat = patternLayer(pattern)
+  const grainLayer = grainCss(grain)
   const layer = sceneLayer(scene.kind)
   const sceneEl = layer && (
     <div
@@ -260,7 +264,29 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
                   : {}),
               }}
             />
+            {pat && (
+              <div
+                className="layer"
+                style={{
+                  backgroundImage: pat.backgroundImage,
+                  backgroundSize: pat.backgroundSize,
+                  opacity: pat.opacity,
+                  pointerEvents: 'none',
+                }}
+              />
+            )}
             {sceneBack}
+            {grainLayer && (
+              <div
+                className="layer"
+                style={{
+                  backgroundImage: grainLayer.backgroundImage,
+                  backgroundSize: grainLayer.backgroundSize,
+                  opacity: grainLayer.opacity,
+                  pointerEvents: 'none',
+                }}
+              />
+            )}
             {single ? (
               // A lone screen keeps the one-device structure: flex-centred, one transform summing pose and rotation.
               // Realistic 3D devices animate through their WebGL camera instead of flat 2D CSS transforms.
