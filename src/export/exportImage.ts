@@ -32,7 +32,24 @@ export function saveBlob(blob: Blob, extension: string, projectName?: string | n
   saveBlobAs(blob, exportFilename(projectName, extension))
 }
 
-export async function renderImageBlob(node: HTMLElement, format: ImageFormat, scale: number): Promise<Blob> {
+export type ImageExportFormat = ImageFormat
+
+export type RenderedImage = {
+  base64: string
+  mimeType: 'image/png' | 'image/jpeg' | 'image/webp'
+  width: number
+  height: number
+  bytes: number
+  blob: Blob
+}
+
+function mimeTypeFor(format: ImageFormat): RenderedImage['mimeType'] {
+  if (format === 'png') return 'image/png'
+  if (format === 'webp') return 'image/webp'
+  return 'image/jpeg'
+}
+
+export function renderImageBlob(node: HTMLElement, format: ImageFormat, scale: number): Promise<Blob> {
   // JPEG has no alpha: flatten a transparent background onto white. PNG and WebP preserve transparency.
   return withCapture(scale, () => {
     const base = { scale, ...fullSize(node), filter: captureFilter }
@@ -45,6 +62,33 @@ export async function renderImageBlob(node: HTMLElement, format: ImageFormat, sc
       backgroundColor: '#ffffff',
     })
   })
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  const CHUNK = 0x8000
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK))
+  }
+  return btoa(binary)
+}
+
+export async function renderImageBase64(
+  node: HTMLElement,
+  format: ImageFormat,
+  scale: 1 | 2,
+): Promise<RenderedImage> {
+  const { width, height } = fullSize(node)
+  const blob = await renderImageBlob(node, format, scale)
+  const base64 = bytesToBase64(new Uint8Array(await blob.arrayBuffer()))
+  return {
+    base64,
+    mimeType: mimeTypeFor(format),
+    width: Math.round(width * scale),
+    height: Math.round(height * scale),
+    bytes: blob.size,
+    blob,
+  }
 }
 
 export async function downloadImage(

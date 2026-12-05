@@ -13,7 +13,8 @@ vi.mock('react-dom', () => ({
   flushSync: (fn: () => void) => fn(),
 }))
 
-import { exportBatchImages } from './exportImage'
+import { captureFilter } from './captureHooks'
+import { exportBatchImages, renderImageBase64 } from './exportImage'
 
 describe('exportBatchImages', () => {
   const createdBlobs: { blob: Blob; filename: string }[] = []
@@ -123,5 +124,63 @@ describe('exportBatchImages', () => {
 
     await expect(exportBatchImages(fakeNode, ['og', 'linkedin'], 'png', 1)).rejects.toThrow('capture failed')
     expect(useEditor.getState().ratio).toBe('16:9')
+  })
+})
+
+describe('renderImageBase64', () => {
+  beforeEach(() => {
+    domToBlobMock.mockReset()
+  })
+
+  it('renders PNG with captureFilter and returns base64, scaled dimensions, mimeType, bytes, and blob', async () => {
+    const payload = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
+    const blob = new Blob([payload], { type: 'image/png' })
+    domToBlobMock.mockResolvedValue(blob)
+    const node = { offsetWidth: 800, offsetHeight: 600 } as HTMLElement
+
+    const result = await renderImageBase64(node, 'png', 2)
+
+    expect(domToBlobMock).toHaveBeenCalledWith(node, {
+      scale: 2,
+      width: 800,
+      height: 600,
+      filter: captureFilter,
+      type: 'image/png',
+    })
+    expect(result.mimeType).toBe('image/png')
+    expect(result.width).toBe(1600)
+    expect(result.height).toBe(1200)
+    expect(result.bytes).toBe(payload.byteLength)
+    expect(result.blob).toBe(blob)
+    expect(result.base64).toBe(btoa(String.fromCharCode(...payload)))
+  })
+
+  it('passes JPEG quality and white background and WebP quality matching downloadImage', async () => {
+    const node = { offsetWidth: 1000, offsetHeight: 500 } as HTMLElement
+    domToBlobMock.mockResolvedValue(new Blob(['abc'], { type: 'image/jpeg' }))
+
+    const jpeg = await renderImageBase64(node, 'jpeg', 1)
+    expect(domToBlobMock).toHaveBeenLastCalledWith(node, {
+      scale: 1,
+      width: 1000,
+      height: 500,
+      filter: captureFilter,
+      type: 'image/jpeg',
+      quality: 0.95,
+      backgroundColor: '#ffffff',
+    })
+    expect(jpeg.mimeType).toBe('image/jpeg')
+
+    domToBlobMock.mockResolvedValue(new Blob(['xyz'], { type: 'image/webp' }))
+    const webp = await renderImageBase64(node, 'webp', 1)
+    expect(domToBlobMock).toHaveBeenLastCalledWith(node, {
+      scale: 1,
+      width: 1000,
+      height: 500,
+      filter: captureFilter,
+      type: 'image/webp',
+      quality: 0.92,
+    })
+    expect(webp.mimeType).toBe('image/webp')
   })
 })
