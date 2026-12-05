@@ -8,6 +8,7 @@ import {
   type CameraAngles,
   type DeviceColor,
   type DeviceModel,
+  type ScreenFraming,
 } from '../render3d/angles'
 import type { DeviceRenderer, RenderOptions } from '../render3d/renderer'
 import { DISPLAY_RATIO, beforeCapture } from '../export/captureHooks'
@@ -26,6 +27,11 @@ type Props = {
   playhead?: number | null
   /** Blob URL of the screenshot shown on the device screen. */
   src?: string
+  /** Optional screenshot framing (fit, focal offset, zoom). */
+  mediaFit?: ScreenFraming['fit']
+  mediaPosX?: number
+  mediaPosY?: number
+  mediaZoom?: number
   /** Size in stage pixels; the canvas fills it. */
   width: number
   height: number
@@ -47,6 +53,10 @@ export function Device3D({
   animationPreset = 'none',
   playhead = null,
   src,
+  mediaFit,
+  mediaPosX,
+  mediaPosY,
+  mediaZoom,
   width,
   height,
 }: Props) {
@@ -58,7 +68,6 @@ export function Device3D({
     rendererReady: Promise.resolve(),
     screenReady: Promise.resolve(),
   })
-
   const animated = playhead !== null && animationPreset !== 'none'
   const preset = presetAngles(model, angle)
   const baseCamera: CameraAngles = {
@@ -85,6 +94,7 @@ export function Device3D({
     stableBounds = { camera: baseCamera, lidAngle: baseLidAngle }
   }
 
+  const framing: ScreenFraming = { fit: mediaFit, posX: mediaPosX, posY: mediaPosY, zoom: mediaZoom }
   const opts = useRef<Omit<RenderOptions, 'screen' | 'pixelRatio'>>({
     model,
     angle,
@@ -93,6 +103,7 @@ export function Device3D({
     lidAngle: renderLidAngle,
     zoom: renderZoom,
     stableBounds,
+    framing,
     width,
     height,
   })
@@ -104,6 +115,7 @@ export function Device3D({
     lidAngle: renderLidAngle,
     zoom: renderZoom,
     stableBounds,
+    framing,
     width,
     height,
   }
@@ -172,6 +184,10 @@ export function Device3D({
     baseCamera.azimuth,
     baseCamera.elevation,
     baseLidAngle,
+    mediaFit,
+    mediaPosX,
+    mediaPosY,
+    mediaZoom,
     width,
     height,
   ])

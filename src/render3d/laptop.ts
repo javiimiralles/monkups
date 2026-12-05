@@ -212,9 +212,9 @@ export function buildLaptop(): DeviceMesh {
         tex.needsUpdate = true
       }
     },
-    setScreen(tex) {
+    setScreen(tex, framing) {
       current = tex
-      showScreen(screen, tex, SCREEN_W / SCREEN_H)
+      showScreen(screen, tex, SCREEN_W / SCREEN_H, framing)
     },
     setLidAngle(deg: number) {
       lid.rotation.x = -lidLeanRad(deg)

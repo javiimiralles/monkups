@@ -90,6 +90,19 @@ describe('DesignPatchSchema', () => {
       }).success,
     ).toBe(false)
   })
+
+  it('validates mediaFit, mediaPosX, mediaPosY, and mediaZoom ranges', () => {
+    expect(
+      DesignPatchSchema.safeParse({
+        screens: [{ deviceId: 'iphone-17-pro', mediaFit: 'contain', mediaPosX: 25, mediaPosY: 80, mediaZoom: 2.5 }],
+      }).success,
+    ).toBe(true)
+    expect(DesignPatchSchema.safeParse({ screens: [{ deviceId: 'iphone-17-pro', mediaFit: 'stretch' }] }).success).toBe(false)
+    expect(DesignPatchSchema.safeParse({ screens: [{ deviceId: 'iphone-17-pro', mediaPosX: -1 }] }).success).toBe(false)
+    expect(DesignPatchSchema.safeParse({ screens: [{ deviceId: 'iphone-17-pro', mediaPosY: 101 }] }).success).toBe(false)
+    expect(DesignPatchSchema.safeParse({ screens: [{ deviceId: 'iphone-17-pro', mediaZoom: 0.5 }] }).success).toBe(false)
+    expect(DesignPatchSchema.safeParse({ screens: [{ deviceId: 'iphone-17-pro', mediaZoom: 3.5 }] }).success).toBe(false)
+  })
 })
 
 describe('applyDesignPatch', () => {
@@ -208,6 +221,29 @@ describe('applyDesignPatch', () => {
     expect(resetAngle.screens[0].camera).toBeUndefined()
     expect(resetAngle.screens[0].lidAngle).toBe(125)
   })
+
+  it('applies and preserves screenshot framing fields on screens', () => {
+    const framed = applyDesignPatch(
+      design,
+      parse({
+        screens: [
+          { deviceId: 'phone-3d', mediaFit: 'contain', mediaPosX: 20, mediaPosY: 80, mediaZoom: 1.75 },
+          { deviceId: 'screenshot' },
+        ],
+      }),
+    )
+    expect(framed.screens[0]).toMatchObject({
+      id: 'a',
+      deviceId: 'phone-3d',
+      mediaFit: 'contain',
+      mediaPosX: 20,
+      mediaPosY: 80,
+      mediaZoom: 1.75,
+    })
+
+    const kept = applyDesignPatch(framed, parse({ screens: [{ deviceId: 'laptop-3d' }, { deviceId: 'screenshot' }] }))
+    expect(kept.screens[0]).toMatchObject({ mediaFit: 'contain', mediaPosX: 20, mediaPosY: 80, mediaZoom: 1.75 })
+  })
 })
 
 describe('describeDesign', () => {
@@ -252,5 +288,14 @@ describe('describeDesign', () => {
     )
     const out = describeDesign(with3d, {})
     expect(out.screens[0]).toMatchObject({ camera: { azimuth: -30, elevation: 20 }, lidAngle: 95 })
+  })
+
+  it('includes screenshot framing fields on described screens', () => {
+    const withFraming = applyDesignPatch(
+      design,
+      parse({ screens: [{ deviceId: 'iphone-17-pro', mediaFit: 'contain', mediaPosX: 10, mediaPosY: 90, mediaZoom: 2 }] }),
+    )
+    const out = describeDesign(withFraming, {})
+    expect(out.screens[0]).toMatchObject({ mediaFit: 'contain', mediaPosX: 10, mediaPosY: 90, mediaZoom: 2 })
   })
 })

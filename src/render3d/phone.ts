@@ -93,9 +93,9 @@ export function buildPhone(): DeviceMesh {
       frame.color.setHex(c.body)
       back.color.setHex(c.back)
     },
-    setScreen(tex) {
+    setScreen(tex, framing) {
       current = tex
-      showScreen(screen, tex, sw / sh)
+      showScreen(screen, tex, sw / sh, framing)
     },
     dispose: () => disposeTree(group, current),
   }

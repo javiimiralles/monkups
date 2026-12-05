@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { alignRectDelta, computeScreenRects, type AlignEdge } from '../domain/alignment'
 import { ANIMATION_PRESETS, ZOOM_PRESETS } from '../domain/animation'
 import { DEVICE_GROUPS, DEVICES, getDevice } from '../domain/devices'
 import {
@@ -7,12 +8,14 @@ import {
   RATIOS,
   SCENES,
   backgroundCss,
+  frameSize,
   type ShadowMode,
   type WatermarkPosition,
 } from '../domain/scene'
 import { FRAME_STYLES, type Rotation } from '../domain/styles'
 import { MAX_SCREENS, selectedScreenId, useEditor } from '../state/editorStore'
 import { LAYOUT_PRESETS } from '../domain/layout'
+import type { MediaFit } from '../domain/project'
 import {
   ANGLE_PRESETS,
   DEFAULT_LID_ANGLE,
@@ -26,6 +29,7 @@ import {
   fontFamily,
   isAnnotationOverlay,
   isTextOverlay,
+  overlayPx,
   type ArrowHead,
   type ArrowOverlay,
   type CalloutOverlay,
@@ -112,6 +116,7 @@ function Range({
   label,
   value,
   unit = '',
+  format,
   min,
   max,
   step,
@@ -121,6 +126,7 @@ function Range({
   label: string
   value: number
   unit?: string
+  format?: (v: number) => string
   min: number
   max: number
   step?: number
@@ -131,10 +137,7 @@ function Range({
     <label className="range">
       <span className="range-head">
         {label}
-        <output>
-          {value}
-          {unit}
-        </output>
+        <output>{format ? format(value) : `${value}${unit}`}</output>
       </span>
       <input
         type="range"
@@ -147,6 +150,103 @@ function Range({
       />
     </label>
   )
+}
+
+const ALIGN_ACTIONS: { edge: AlignEdge; label: string; icon: ReactNode }[] = [
+  {
+    edge: 'left',
+    label: 'Align left',
+    icon: (
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+        <path d="M2.5 2.5v11" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        <rect x="5" y="4" width="8.5" height="3" rx="0.8" fill="currentColor" />
+        <rect x="5" y="9" width="5.5" height="3" rx="0.8" fill="currentColor" />
+      </svg>
+    ),
+  },
+  {
+    edge: 'center-x',
+    label: 'Center horizontally',
+    icon: (
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+        <path d="M8 2v12" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        <rect x="3.5" y="4" width="9" height="3" rx="0.8" fill="currentColor" />
+        <rect x="5" y="9" width="6" height="3" rx="0.8" fill="currentColor" />
+      </svg>
+    ),
+  },
+  {
+    edge: 'right',
+    label: 'Align right',
+    icon: (
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+        <path d="M13.5 2.5v11" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        <rect x="2.5" y="4" width="8.5" height="3" rx="0.8" fill="currentColor" />
+        <rect x="5.5" y="9" width="5.5" height="3" rx="0.8" fill="currentColor" />
+      </svg>
+    ),
+  },
+  {
+    edge: 'top',
+    label: 'Align top',
+    icon: (
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+        <path d="M2.5 2.5h11" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        <rect x="4" y="5" width="3" height="8.5" rx="0.8" fill="currentColor" />
+        <rect x="9" y="5" width="3" height="5.5" rx="0.8" fill="currentColor" />
+      </svg>
+    ),
+  },
+  {
+    edge: 'center-y',
+    label: 'Center vertically',
+    icon: (
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+        <path d="M2 8h12" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        <rect x="4" y="3.5" width="3" height="9" rx="0.8" fill="currentColor" />
+        <rect x="9" y="5" width="3" height="6" rx="0.8" fill="currentColor" />
+      </svg>
+    ),
+  },
+  {
+    edge: 'bottom',
+    label: 'Align bottom',
+    icon: (
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+        <path d="M2.5 13.5h11" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        <rect x="4" y="2.5" width="3" height="8.5" rx="0.8" fill="currentColor" />
+        <rect x="9" y="5.5" width="3" height="5.5" rx="0.8" fill="currentColor" />
+      </svg>
+    ),
+  },
+]
+
+function AlignBar({ onAlign }: { onAlign: (edge: AlignEdge) => void }) {
+  return (
+    <div className="field">
+      <span className="field-label">Align</span>
+      <div className="align-bar" role="group" aria-label="Align to stage">
+        {ALIGN_ACTIONS.map(({ edge, label, icon }) => (
+          <button key={edge} type="button" aria-label={label} title={label} onClick={() => onAlign(edge)}>
+            {icon}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function measureOverlayRect(overlay: Overlay, stage: { width: number; height: number }) {
+  if (typeof document !== 'undefined') {
+    for (const el of document.querySelectorAll<HTMLElement>('[data-overlay]')) {
+      if (el.dataset.overlay === overlay.id && el.offsetWidth > 0) {
+        return { x: el.offsetLeft, y: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight }
+      }
+    }
+  }
+  const px = overlayPx(overlay, stage)
+  const height = px.height ?? (px.fontSize ?? 0) * (isTextOverlay(overlay) ? overlay.lineHeight : 1)
+  return { x: px.left, y: px.top, width: px.width, height }
 }
 
 function Group({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
@@ -296,6 +396,25 @@ function FramePanel() {
   const browserUrlId = useId()
   const browserTitleId = useId()
 
+  const mediaFit: MediaFit = screen.mediaFit ?? 'cover'
+  const mediaPosX = screen.mediaPosX ?? 50
+  const mediaPosY = screen.mediaPosY ?? 50
+  const mediaZoom = screen.mediaZoom ?? 1
+  const framed = mediaFit !== 'cover' || mediaPosX !== 50 || mediaPosY !== 50 || mediaZoom !== 1
+
+  const alignScreen = (edge: AlignEdge) => {
+    const stage = frameSize(s.ratio)
+    const rects = computeScreenRects(s.screens, s.media, s.layout, s.frameStyle, stage)
+    const rect = rects[index]
+    if (!rect) return
+    const { dx, dy } = alignRectDelta(rect, stage, edge)
+    if (!dx && !dy) return
+    s.setScreen(screen.id, {
+      dx: screen.dx + (dx / stage.width) * 100,
+      dy: screen.dy + (dy / stage.height) * 100,
+    })
+  }
+
   return (
     <>
       <ScreensGroup />
@@ -364,6 +483,50 @@ function FramePanel() {
         </Group>
       )}
 
+      <Group title="Framing" note={many ? `Screen ${index + 1}` : undefined}>
+        <Choice<MediaFit>
+          value={mediaFit}
+          options={[
+            { value: 'cover', label: 'Cover' },
+            { value: 'contain', label: 'Contain' },
+          ]}
+          onChange={(fit) => s.setScreen(screen.id, { mediaFit: fit })}
+        />
+        <Range
+          label="Position X"
+          unit="%"
+          value={Math.round(mediaPosX)}
+          min={0}
+          max={100}
+          onChange={(v) => s.setScreen(screen.id, { mediaPosX: v })}
+        />
+        <Range
+          label="Position Y"
+          unit="%"
+          value={Math.round(mediaPosY)}
+          min={0}
+          max={100}
+          onChange={(v) => s.setScreen(screen.id, { mediaPosY: v })}
+        />
+        <Range
+          label="Zoom"
+          value={Number(mediaZoom.toFixed(2))}
+          format={(v) => `${v.toFixed(2)}x`}
+          min={1}
+          max={3}
+          step={0.05}
+          onChange={(v) => s.setScreen(screen.id, { mediaZoom: v })}
+        />
+        <button
+          type="button"
+          className="link"
+          disabled={!framed}
+          onClick={() => s.setScreen(screen.id, { mediaFit: 'cover', mediaPosX: 50, mediaPosY: 50, mediaZoom: 1 })}
+        >
+          Reset framing
+        </button>
+      </Group>
+
       <Group title="Layout">
         <Choice
           value={s.layout.preset}
@@ -389,6 +552,7 @@ function FramePanel() {
           max={200}
           onChange={(v) => s.setScreen(screen.id, { scale: v / 100 })}
         />
+        <AlignBar onAlign={alignScreen} />
         <button
           className="link"
           disabled={!screen.dx && !screen.dy && screen.scale === 1}
@@ -1010,6 +1174,17 @@ function TextPanel() {
   const selection = s.selection
   const selected = selection?.kind === 'overlay' ? s.overlays.find((o) => o.id === selection.id) : undefined
   const index = selected ? s.overlays.indexOf(selected) : -1
+  const alignOverlay = (edge: AlignEdge) => {
+    if (!selected) return
+    const stage = frameSize(s.ratio)
+    const rect = measureOverlayRect(selected, stage)
+    const { dx, dy } = alignRectDelta(rect, stage, edge)
+    if (!dx && !dy) return
+    s.setOverlay(selected.id, {
+      x: selected.x + (dx / stage.width) * 100,
+      y: selected.y + (dy / stage.height) * 100,
+    })
+  }
 
   return (
     <>
@@ -1122,6 +1297,7 @@ function TextPanel() {
             max={100}
             onChange={(opacity) => s.setOverlay(selected.id, { opacity })}
           />
+          <AlignBar onAlign={alignOverlay} />
           <div className="row-actions">
             <button disabled={index >= s.overlays.length - 1} onClick={() => s.moveOverlay(selected.id, 1)}>
               Forward

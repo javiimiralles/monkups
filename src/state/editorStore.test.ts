@@ -729,4 +729,38 @@ describe('undo and redo', () => {
     expect(state().past).toEqual([])
     expect(state().future).toEqual([])
   })
+
+  it('coalesces continuous framing sliders while keeping mediaFit changes discrete', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1000)
+
+    const id = state().screens[0].id
+    state().setScreen(id, { mediaPosX: 60 })
+    vi.advanceTimersByTime(100)
+    state().setScreen(id, { mediaPosX: 75 })
+    vi.advanceTimersByTime(100)
+    state().setScreen(id, { mediaPosX: 90 })
+    expect(state().past).toHaveLength(1)
+    expect(state().screens[0].mediaPosX).toBe(90)
+
+    vi.advanceTimersByTime(50)
+    state().setScreen(id, { mediaZoom: 1.5 })
+    vi.advanceTimersByTime(100)
+    state().setScreen(id, { mediaZoom: 2.0 })
+    expect(state().past).toHaveLength(2)
+
+    // mediaFit is discrete and must not coalesce with adjacent edits.
+    state().setScreen(id, { mediaFit: 'contain' })
+    state().setScreen(id, { mediaFit: 'cover' })
+    expect(state().past).toHaveLength(4)
+
+    state().undo()
+    expect(state().screens[0].mediaFit).toBe('contain')
+    state().undo()
+    expect(state().screens[0].mediaFit).toBeUndefined()
+    state().undo()
+    expect(state().screens[0].mediaZoom).toBeUndefined()
+    state().undo()
+    expect(state().screens[0].mediaPosX).toBeUndefined()
+  })
 })
