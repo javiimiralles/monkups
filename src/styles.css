@@ -451,3 +451,13 @@ textarea { width: 100%; resize: vertical; line-height: 1.4; }
 /* Browser bar inspector fields */
 .group > .field { display: grid; gap: 4px; }
 .field > label { color: var(--muted); font-size: 12px; }
+
+/* Project management (Projects tab) */
+.save-row { flex-wrap: wrap; }
+.card-title { overflow-wrap: anywhere; }
+.card-actions { flex-wrap: wrap; }
+.card-actions button { padding: 4px 8px; min-height: 28px; font-size: 12px; }
+.card-rename { display: grid; gap: 6px; }
+.card-rename input { min-height: 28px; padding: 4px 8px; }
+.card-rename-actions { display: flex; gap: 6px; }
+.card-rename-actions button { padding: 4px 10px; min-height: 28px; font-size: 12px; }

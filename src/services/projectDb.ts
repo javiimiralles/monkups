@@ -30,8 +30,34 @@ async function run<T>(mode: IDBTransactionMode, op: (store: IDBObjectStore) => I
   })
 }
 
+export const getProject = (id: string) =>
+  run('readonly', (s) => s.get(id) as IDBRequest<ProjectRecord | undefined>)
+
 export const saveProject = (record: ProjectRecord) => run('readwrite', (s) => s.put(record)).then(() => record)
 
 export const deleteProject = (id: string) => run('readwrite', (s) => s.delete(id)).then(() => undefined)
 
 export const listProjects = () => run('readonly', (s) => s.getAll() as IDBRequest<ProjectRecord[]>).then(sortProjects)
+
+export async function renameProject(id: string, name: string): Promise<ProjectRecord | undefined> {
+  const existing = await getProject(id)
+  if (!existing) return undefined
+  const updated: ProjectRecord = {
+    ...existing,
+    name: name.trim() || 'Untitled',
+    updatedAt: Date.now(),
+  }
+  return saveProject(updated)
+}
+
+export async function duplicateProject(id: string): Promise<ProjectRecord | undefined> {
+  const existing = await getProject(id)
+  if (!existing) return undefined
+  const copy: ProjectRecord = {
+    ...structuredClone(existing),
+    id: crypto.randomUUID(),
+    name: `${existing.name} (Copy)`,
+    updatedAt: Date.now(),
+  }
+  return saveProject(copy)
+}
