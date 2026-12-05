@@ -1,9 +1,9 @@
-import { PerspectiveCamera, Texture, Vector3 } from 'three'
+import { Matrix4, PerspectiveCamera, Texture, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { ANGLE_PRESETS, DEFAULT_LID_ANGLE } from './angles'
 import { applyFraming, framing, projectedAspect } from './fit'
 import { LAPTOP, laptopBounds } from './laptop'
-import { PHONE } from './phone'
+import { PHONE, phoneBounds } from './phone'
 import { fitScreen } from './shapes'
 
 describe('projectedAspect', () => {
@@ -21,6 +21,15 @@ describe('projectedAspect', () => {
 
   it('frames the phone wider when it lies flat for the top view', () => {
     expect(projectedAspect('phone', 'top')).toBeGreaterThan(projectedAspect('phone', 'front'))
+  })
+
+  it('frames the landscape phone much wider than tall across all presets', () => {
+    for (const angle of ANGLE_PRESETS) {
+      const landscape = projectedAspect('phone', angle, { orientation: 'landscape' })
+      const portrait = projectedAspect('phone', angle, { orientation: 'portrait' })
+      expect(landscape).toBeGreaterThan(1.8)
+      expect(landscape).toBeGreaterThan(portrait)
+    }
   })
 })
 
@@ -125,6 +134,22 @@ describe('framing', () => {
     // Aspect stays locked to the resting pose while footprint follows the partially closed lid.
     expect(midAnim.aspect).toBeCloseTo(staticFrame.aspect)
     expect(midAnim.footprint[2]).toBeGreaterThan(staticFrame.footprint[2])
+  })
+
+  it('rotates the 3D phone 90° around Z in landscape and keeps every corner framed', () => {
+    for (const angle of ANGLE_PRESETS) {
+      const f = framing('phone', angle, { orientation: 'landscape' })
+      expect(f.roll).toBeCloseTo(Math.PI / 2)
+      const rot = new Matrix4().makeRotationX(f.tilt).multiply(new Matrix4().makeRotationZ(f.roll))
+      for (const p of phoneBounds()) {
+        const q = new Vector3(...p).applyMatrix4(rot).project(f.camera)
+        expect(q.x).toBeGreaterThanOrEqual(f.region.minX)
+        expect(q.x).toBeLessThanOrEqual(f.region.maxX)
+        expect(q.y).toBeGreaterThanOrEqual(f.region.minY)
+        expect(q.y).toBeLessThanOrEqual(f.region.maxY)
+      }
+    }
+    expect(framing('laptop', 'front', { orientation: 'landscape' }).roll).toBe(0)
   })
 })
 

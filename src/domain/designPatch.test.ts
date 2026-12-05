@@ -103,6 +103,27 @@ describe('DesignPatchSchema', () => {
     expect(DesignPatchSchema.safeParse({ screens: [{ deviceId: 'iphone-17-pro', mediaZoom: 0.5 }] }).success).toBe(false)
     expect(DesignPatchSchema.safeParse({ screens: [{ deviceId: 'iphone-17-pro', mediaZoom: 3.5 }] }).success).toBe(false)
   })
+
+  it('validates Android/desktop devices, orientation, and matte/clay 3D finishes', () => {
+    expect(
+      DesignPatchSchema.safeParse({
+        screens: [
+          { deviceId: 'pixel-9-pro', orientation: 'landscape' },
+          { deviceId: 'galaxy-s25-ultra', orientation: 'portrait' },
+          { deviceId: 'macos-dark', browserTitle: 'Settings' },
+          { deviceId: 'windows-light', browserTitle: 'Dashboard' },
+          { deviceId: 'phone-3d', color: 'clay-light', orientation: 'landscape' },
+          { deviceId: 'laptop-3d', color: 'matte-sand' },
+        ],
+      }).success,
+    ).toBe(true)
+
+    expect(DesignPatchSchema.safeParse({ screens: [{ deviceId: 'phone-3d', color: 'clay-dark' }] }).success).toBe(true)
+    expect(DesignPatchSchema.safeParse({ screens: [{ deviceId: 'pixel-9-pro', orientation: 'diagonal' }] }).success).toBe(
+      false,
+    )
+    expect(DesignPatchSchema.safeParse({ screens: [{ deviceId: 'phone-3d', color: 'gold' }] }).success).toBe(false)
+  })
 })
 
 describe('applyDesignPatch', () => {
@@ -244,6 +265,20 @@ describe('applyDesignPatch', () => {
     const kept = applyDesignPatch(framed, parse({ screens: [{ deviceId: 'laptop-3d' }, { deviceId: 'screenshot' }] }))
     expect(kept.screens[0]).toMatchObject({ mediaFit: 'contain', mediaPosX: 20, mediaPosY: 80, mediaZoom: 1.75 })
   })
+
+  it('applies and preserves orientation and clay 3D finishes on screens', () => {
+    const out = applyDesignPatch(
+      design,
+      parse({
+        screens: [
+          { deviceId: 'phone-3d', color: 'clay-light', orientation: 'landscape' },
+          { deviceId: 'windows-dark', browserTitle: 'Editor' },
+        ],
+      }),
+    )
+    expect(out.screens[0]).toMatchObject({ id: 'a', deviceId: 'phone-3d', color: 'clay-light', orientation: 'landscape' })
+    expect(out.screens[1]).toMatchObject({ id: 'b', deviceId: 'windows-dark', browserTitle: 'Editor' })
+  })
 })
 
 describe('describeDesign', () => {
@@ -297,5 +332,14 @@ describe('describeDesign', () => {
     )
     const out = describeDesign(withFraming, {})
     expect(out.screens[0]).toMatchObject({ mediaFit: 'contain', mediaPosX: 10, mediaPosY: 90, mediaZoom: 2 })
+  })
+
+  it('includes orientation and clay finish on described screens', () => {
+    const withOrientation = applyDesignPatch(
+      design,
+      parse({ screens: [{ deviceId: 'phone-3d', color: 'matte-sand', orientation: 'landscape' }] }),
+    )
+    const out = describeDesign(withOrientation, {})
+    expect(out.screens[0]).toMatchObject({ deviceId: 'phone-3d', color: 'matte-sand', orientation: 'landscape' })
   })
 })

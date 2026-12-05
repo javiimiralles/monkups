@@ -1,6 +1,6 @@
-import { CircleGeometry, CylinderGeometry, Group, Mesh, MeshPhysicalMaterial, type Texture } from 'three'
+import { BufferAttribute, CircleGeometry, CylinderGeometry, Group, Mesh, MeshPhysicalMaterial, type Texture } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { deviceColors, type DeviceColor, type Vec3 } from './angles'
+import { deviceColors, type DeviceColor, type Orientation, type Vec3 } from './angles'
 import { blackGlass, disposeTree, flatPanel, roundedSlab, screenGlass, showScreen, type DeviceMesh } from './shapes'
 
 /** Phone dimensions in millimetres (a modern 6.1" flat-edged phone). */
@@ -21,7 +21,7 @@ export function buildPhone(): DeviceMesh {
   const { w, h, d, r, edge, bezel } = PHONE
   const group = new Group()
 
-  const frame = new MeshPhysicalMaterial({ metalness: 1, roughness: 0.24 })
+  const frame = new MeshPhysicalMaterial({ metalness: 1, roughness: 0.28 })
   const back = new MeshPhysicalMaterial({ metalness: 0, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.4 })
   const glass = blackGlass()
   const screen = screenGlass()
@@ -37,7 +37,17 @@ export function buildPhone(): DeviceMesh {
 
   const sw = w - 1.4 - 2 * bezel
   const sh = h - 1.4 - 2 * bezel
-  const panel = new Mesh(flatPanel(sw, sh, r - 0.7 - bezel), screen)
+  const panelGeo = flatPanel(sw, sh, r - 0.7 - bezel)
+  const portraitUv = panelGeo.attributes.uv as BufferAttribute
+  const pos = panelGeo.attributes.position
+  const landscapeUvArr = new Float32Array(pos.count * 2)
+  // When the phone rotates +90° around Z (landscape, pill on the left), local (+sw/2, +sh/2) is top-left.
+  for (let i = 0; i < pos.count; i++) {
+    landscapeUvArr[i * 2] = 0.5 - pos.getY(i) / sh
+    landscapeUvArr[i * 2 + 1] = 0.5 - pos.getX(i) / sw
+  }
+  const landscapeUv = new BufferAttribute(landscapeUvArr, 2)
+  const panel = new Mesh(panelGeo, screen)
   panel.position.z = GLASS_TOP + 0.005
   group.add(panel)
 
@@ -85,17 +95,29 @@ export function buildPhone(): DeviceMesh {
   }
 
   let current: Texture | null = null
+  let orientation: Orientation = 'portrait'
+  const activeAspect = () => (orientation === 'landscape' ? sh / sw : sw / sh)
   return {
     group,
     screenAspect: sw / sh,
     setColor(color: DeviceColor) {
       const c = deviceColors(color)
       frame.color.setHex(c.body)
+      frame.metalness = c.metalness
+      frame.roughness = c.phoneRoughness ?? c.roughness
       back.color.setHex(c.back)
+      back.metalness = c.clay ? c.metalness : 0
+      back.roughness = c.clay ? c.roughness : 0.55
+      back.clearcoat = c.clay ? 0 : 0.25
+    },
+    setOrientation(next: Orientation) {
+      if (next === orientation) return
+      orientation = next
+      panelGeo.setAttribute('uv', next === 'landscape' ? landscapeUv : portraitUv)
     },
     setScreen(tex, framing) {
       current = tex
-      showScreen(screen, tex, sw / sh, framing)
+      showScreen(screen, tex, activeAspect(), framing)
     },
     dispose: () => disposeTree(group, current),
   }

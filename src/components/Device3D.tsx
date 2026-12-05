@@ -8,6 +8,7 @@ import {
   type CameraAngles,
   type DeviceColor,
   type DeviceModel,
+  type Orientation,
   type ScreenFraming,
 } from '../render3d/angles'
 import type { DeviceRenderer, RenderOptions } from '../render3d/renderer'
@@ -19,6 +20,8 @@ type Props = {
   model: DeviceModel
   angle: AnglePreset
   color: DeviceColor
+  /** Phone 3D orientation ('portrait' default; 'landscape' rotates the 3D phone 90°). */
+  orientation?: Orientation
   /** Custom 3D camera orbit angles in degrees; omitted falls back to `angle` preset. */
   camera?: { azimuth: number; elevation: number }
   /** Laptop 3D lid opening angle in degrees; defaults to 106. */
@@ -58,6 +61,7 @@ export function Device3D({
   model,
   angle,
   color,
+  orientation,
   camera,
   lidAngle,
   animationPreset = 'none',
@@ -113,6 +117,7 @@ export function Device3D({
     model,
     angle,
     color,
+    orientation,
     camera: renderCamera,
     lidAngle: renderLidAngle,
     zoom: renderZoom,
@@ -125,6 +130,7 @@ export function Device3D({
     model,
     angle,
     color,
+    orientation,
     camera: renderCamera,
     lidAngle: renderLidAngle,
     zoom: renderZoom,
@@ -309,6 +315,7 @@ export function Device3D({
     model,
     angle,
     color,
+    orientation,
     renderCamera.azimuth,
     renderCamera.elevation,
     renderCamera.fov,

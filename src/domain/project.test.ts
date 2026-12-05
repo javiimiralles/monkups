@@ -164,6 +164,41 @@ describe('applyTemplate', () => {
     expect(plain.screens[0].mediaPosY).toBeUndefined()
     expect(plain.screens[0].mediaZoom).toBeUndefined()
   })
+
+  it('applies template orientation and clay finishes without leaking them into plain templates', () => {
+    const current = [
+      {
+        id: 'a',
+        deviceId: 'phone-3d',
+        dx: 0,
+        dy: 0,
+        scale: 1,
+        angle: 'front' as const,
+        color: 'clay-light' as const,
+        orientation: 'landscape' as const,
+      },
+    ]
+    const clayTemplate = applyTemplate(
+      {
+        id: 'clay-phone',
+        name: 'Clay Phone',
+        settings: {
+          screens: [{ deviceId: 'phone-3d', color: 'matte-sand', orientation: 'landscape' }],
+        },
+      },
+      current,
+    )
+    expect(clayTemplate.screens[0]).toMatchObject({
+      id: 'a',
+      deviceId: 'phone-3d',
+      color: 'matte-sand',
+      orientation: 'landscape',
+    })
+
+    const plain = applyTemplate(TEMPLATES.find((t) => t.id === 'clean-gradient')!, current)
+    expect(plain.screens[0].orientation).toBeUndefined()
+    expect(plain.screens[0].color).toBe('silver')
+  })
 })
 
 describe('TEMPLATES', () => {
@@ -309,6 +344,46 @@ describe('restoreSettings', () => {
     expect(restored[0]).toMatchObject({ mediaFit: 'contain', mediaPosX: 25, mediaPosY: 75, mediaZoom: 2.2 })
     expect(restored[1].mediaFit).toBeUndefined()
     expect(restored[1].mediaZoom).toBeUndefined()
+  })
+
+  it('restores saved orientation, Android/desktop devices, and clay 3D finishes while keeping legacy screens unchanged', () => {
+    const saved = [
+      {
+        id: 'o1',
+        deviceId: 'pixel-9-pro',
+        dx: 0,
+        dy: 0,
+        scale: 1,
+        angle: 'front' as const,
+        color: 'silver' as const,
+        orientation: 'landscape' as const,
+      },
+      {
+        id: 'o2',
+        deviceId: 'phone-3d',
+        dx: 0,
+        dy: 0,
+        scale: 1,
+        angle: 'three-quarter-left' as const,
+        color: 'clay-dark' as const,
+        orientation: 'landscape' as const,
+      },
+      {
+        id: 'o3',
+        deviceId: 'windows-light',
+        dx: 0,
+        dy: 0,
+        scale: 1,
+        angle: 'front' as const,
+        color: 'silver' as const,
+        browserTitle: 'Release Notes',
+      },
+    ]
+    const restored = restoreSettings({ screens: saved }).screens
+    expect(restored).toEqual(saved)
+    expect(restored[0].orientation).toBe('landscape')
+    expect(restored[1].color).toBe('clay-dark')
+    expect(restored[2].orientation).toBeUndefined()
   })
 })
 

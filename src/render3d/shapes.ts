@@ -11,7 +11,7 @@ import {
   Texture,
 } from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
-import { screenFit, type DeviceColor, type ScreenFraming } from './angles'
+import { screenFit, type DeviceColor, type Orientation, type ScreenFraming } from './angles'
 
 /** A procedural device ready to add to a scene. */
 export interface DeviceMesh {
@@ -23,6 +23,8 @@ export interface DeviceMesh {
   setScreen(tex: Texture | null, framing?: ScreenFraming): void
   /** Sets the laptop lid opening angle in degrees (0 = closed, 90 = upright, 106 = default). */
   setLidAngle?(deg: number): void
+  /** Sets the phone orientation so screen UVs and aspect stay upright in landscape. */
+  setOrientation?(orientation: Orientation): void
   dispose(): void
 }
 

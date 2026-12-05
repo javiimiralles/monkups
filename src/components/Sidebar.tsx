@@ -1,7 +1,14 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { alignRectDelta, computeScreenRects, type AlignEdge } from '../domain/alignment'
 import { ANIMATION_PRESETS, DEFAULT_VIDEO_DURATION, ZOOM_PRESETS, effectiveDuration } from '../domain/animation'
-import { DEVICE_GROUPS, DEVICES, getDevice } from '../domain/devices'
+import {
+  DEVICE_GROUPS,
+  deviceGroupOf,
+  devicesInGroup,
+  getDevice,
+  supportsOrientation,
+  type Orientation,
+} from '../domain/devices'
 import {
   GRADIENT_PRESETS,
   RADIUS_PRESETS,
@@ -72,7 +79,13 @@ const ANGLE_LABELS: Record<AnglePreset, string> = {
   'low-hero': 'Low hero',
   top: 'Top',
 }
-const COLOR_LABELS: Record<DeviceColor, string> = { silver: 'Silver', 'space-black': 'Space Black' }
+const COLOR_LABELS: Record<DeviceColor, string> = {
+  silver: 'Silver',
+  'space-black': 'Space Black',
+  'clay-light': 'Clay Light',
+  'clay-dark': 'Clay Dark',
+  'matte-sand': 'Matte Sand',
+}
 
 type Option<T> = { value: T; label: string; title?: string; preview?: ReactNode }
 
@@ -414,9 +427,10 @@ function FramePanel() {
   const screen = s.screens.find((sc) => sc.id === selectedScreenId(s.selection)) ?? s.screens[0]
   const setDevice = (deviceId: string) => s.setScreen(screen.id, { deviceId })
   const device = getDevice(screen.deviceId)
-  const models = DEVICES.filter((d) => d.kind === device.kind)
-  // Hardware frames have fixed corners and body; radius and style only apply to screenshots and browser windows.
-  const hardware = device.kind !== 'screenshot' && device.kind !== 'browser'
+  const group = deviceGroupOf(device)
+  const models = devicesInGroup(group)
+  // Hardware frames have fixed corners and body; radius and style only apply to screenshots, browsers, and desktop windows.
+  const hardware = device.kind !== 'screenshot' && device.kind !== 'browser' && device.kind !== 'window'
   // A realistic device has its own body, lighting and contact shadow, and the camera angle replaces rotation.
   const realistic = device.kind === '3d'
   const rotate = (axis: keyof Rotation, value: number) => s.set({ rotation: { ...s.rotation, [axis]: value } })
@@ -453,13 +467,16 @@ function FramePanel() {
       <Group title="Device" note={many ? `Screen ${index + 1}` : undefined}>
         <Choice
           cols={3}
-          value={device.kind}
+          value={group.id}
           options={DEVICE_GROUPS.map((g) => ({
-            value: g.kind,
+            value: g.id,
             label: g.label,
-            preview: <DevicePreview device={DEVICES.find((d) => d.kind === g.kind)!} />,
+            preview: <DevicePreview device={devicesInGroup(g)[0]} />,
           }))}
-          onChange={(kind) => setDevice(DEVICES.find((d) => d.kind === kind)!.id)}
+          onChange={(groupId) => {
+            const target = DEVICE_GROUPS.find((g) => g.id === groupId)
+            if (target) setDevice(devicesInGroup(target)[0].id)
+          }}
         />
         {models.length > 1 && (
           <select aria-label="Model" value={screen.deviceId} onChange={(e) => setDevice(e.target.value)}>
@@ -469,6 +486,19 @@ function FramePanel() {
               </option>
             ))}
           </select>
+        )}
+        {supportsOrientation(device) && (
+          <div className="field">
+            <span className="field-label">Orientation</span>
+            <Choice<Orientation>
+              value={screen.orientation ?? 'portrait'}
+              options={[
+                { value: 'portrait', label: 'Portrait' },
+                { value: 'landscape', label: 'Landscape' },
+              ]}
+              onChange={(orientation) => s.setScreen(screen.id, { orientation })}
+            />
+          </div>
         )}
         {many && (
           <button
@@ -480,6 +510,22 @@ function FramePanel() {
           </button>
         )}
       </Group>
+
+      {device.kind === 'window' && (
+        <Group title="Window bar" note={many ? `Screen ${index + 1}` : undefined}>
+          <div className="field">
+            <label htmlFor={browserTitleId}>Window title</label>
+            <input
+              id={browserTitleId}
+              type="text"
+              maxLength={80}
+              placeholder="Untitled Window"
+              value={screen.browserTitle ?? ''}
+              onChange={(e) => s.setScreen(screen.id, { browserTitle: e.target.value })}
+            />
+          </div>
+        </Group>
+      )}
 
       {device.kind === 'browser' && (
         <Group title="Browser bar" note={many ? `Screen ${index + 1}` : undefined}>
@@ -666,8 +712,9 @@ function FramePanel() {
                 </button>
                 <p className="hint">Hold Shift and drag on the canvas to orbit.</p>
               </Group>
-              <Group title="Color">
+              <Group title="Finish">
                 <Choice
+                  cols={3}
                   value={screen.color}
                   options={DEVICE_COLORS.map((c) => ({ value: c, label: COLOR_LABELS[c] }))}
                   onChange={(color) => s.setScreen(screen.id, { color })}

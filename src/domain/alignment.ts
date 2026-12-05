@@ -172,7 +172,7 @@ export function computeScreenRects(
     const device = getDevice(s.deviceId)
     const size = media[s.id]?.size
     const fallback = device.kind === 'screenshot' && single ? innerAspect : 16 / 10
-    return deviceAspect(device, size ? size.width / size.height : fallback, stylePad(frameStyle), s.angle)
+    return deviceAspect(device, size ? size.width / size.height : fallback, stylePad(frameStyle), s.angle, s.orientation)
   })
   return layoutScreens(layout.preset, layout.gap, stage, aspects).map((slot, i) => placeScreen(slot, screens[i], stage))
 }

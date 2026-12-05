@@ -68,8 +68,27 @@ function paintDeck(g: CanvasRenderingContext2D, dw: number, dd: number, layer: L
     g.fill()
   }
 
+  const isClay = Boolean(c.clay)
+  const isDarkClay = color === 'clay-dark'
+  const clayRough = Math.round(c.roughness * 255)
+  const clayMetal = Math.round(c.metalness * 255)
+  const deckBasePbr = isClay ? `rgb(0,${clayRough},${clayMetal})` : 'rgb(0,90,255)'
+  const keyWellColor = isClay ? (isDarkClay ? 'rgba(0,0,0,0.32)' : 'rgba(0,0,0,0.14)') : 'rgba(0,0,0,0.38)'
+  const keyWellPbr = isClay ? `rgb(0,${Math.min(255, clayRough + 12)},${clayMetal})` : 'rgb(0,150,0)'
+  const keyCapPbr = isClay ? `rgb(0,${Math.min(255, clayRough + 6)},${clayMetal})` : 'rgb(0,185,0)'
+  const keyLabelColor = isClay
+    ? isDarkClay
+      ? 'rgba(214,216,220,0.48)'
+      : 'rgba(65,68,74,0.45)'
+    : 'rgba(214,216,220,0.82)'
+  const speakerColor = isClay ? (isDarkClay ? 'rgba(0,0,0,0.36)' : 'rgba(0,0,0,0.18)') : 'rgba(0,0,0,0.5)'
+  const speakerPbr = isClay ? `rgb(0,${Math.min(255, clayRough + 14)},${clayMetal})` : 'rgb(0,160,0)'
+  const trackpadEdgeColor = isClay ? (isDarkClay ? 'rgba(0,0,0,0.28)' : 'rgba(0,0,0,0.12)') : 'rgba(0,0,0,0.22)'
+  const trackpadColor = isClay ? hex(c.back) : color === 'silver' ? '#dcdee2' : '#414246'
+  const trackpadPbr = isClay ? `rgb(0,${Math.max(0, clayRough - 8)},${clayMetal})` : 'rgb(0,70,120)'
+
   g.setTransform(PX_PER_MM, 0, 0, PX_PER_MM, 0, 0)
-  g.fillStyle = pick(hex(c.body), 'rgb(0,90,255)', '#808080')
+  g.fillStyle = pick(hex(c.body), deckBasePbr, '#808080')
   g.fillRect(0, 0, dw, dd)
 
   const u = 18.4
@@ -86,10 +105,10 @@ function paintDeck(g: CanvasRenderingContext2D, dw: number, dd: number, layer: L
     [u, [1, 1, 1, 1.25, 5, 1.25, 1], []],
   ]
   const key = (x: number, y: number, w: number, h: number, label = '') => {
-    rect(x - 0.5, y - 0.5, w + 1, h + 1, 2, pick('rgba(0,0,0,0.38)', 'rgb(0,150,0)', '#585858'))
-    rect(x, y, w, h, 1.6, pick(hex(c.keys), 'rgb(0,185,0)', '#ffffff'))
+    rect(x - 0.5, y - 0.5, w + 1, h + 1, 2, pick(keyWellColor, keyWellPbr, '#585858'))
+    rect(x, y, w, h, 1.6, pick(hex(c.keys), keyCapPbr, '#ffffff'))
     if (layer === 'color' && label) {
-      g.fillStyle = 'rgba(214,216,220,0.82)'
+      g.fillStyle = keyLabelColor
       g.font = '500 3.3px sans-serif'
       g.textAlign = 'center'
       g.textBaseline = 'middle'
@@ -116,7 +135,7 @@ function paintDeck(g: CanvasRenderingContext2D, dw: number, dd: number, layer: L
   const kbBottom = y
 
   // Speaker grilles either side of the keyboard.
-  g.fillStyle = pick('rgba(0,0,0,0.5)', 'rgb(0,160,0)', '#5a5a5a')
+  g.fillStyle = pick(speakerColor, speakerPbr, '#5a5a5a')
   for (const gx of [x0 - 15, x0 + kbW + 4])
     for (let py = y0 + 1; py < kbBottom - 1; py += 1.6)
       for (let px = gx; px < gx + 11; px += 1.6) {
@@ -125,13 +144,13 @@ function paintDeck(g: CanvasRenderingContext2D, dw: number, dd: number, layer: L
         g.fill()
       }
 
-  // Trackpad: a slightly brighter, smoother glass-like inset with a hairline edge.
+  // Trackpad: a slightly brighter, smoother glass-like inset (or tonal matte clay) with a hairline edge.
   const tw = 152
   const th = Math.min(96, dd - kbBottom - 18)
   const tx = (dw - tw) / 2
   const ty = dd - 9 - th
-  rect(tx - 0.45, ty - 0.45, tw + 0.9, th + 0.9, 4.2, pick('rgba(0,0,0,0.22)', 'rgb(0,90,255)', '#606060'))
-  rect(tx, ty, tw, th, 4, pick(color === 'silver' ? '#dcdee2' : '#414246', 'rgb(0,70,120)', '#7c7c7c'))
+  rect(tx - 0.45, ty - 0.45, tw + 0.9, th + 0.9, 4.2, pick(trackpadEdgeColor, deckBasePbr, '#606060'))
+  rect(tx, ty, tw, th, 4, pick(trackpadColor, trackpadPbr, '#7c7c7c'))
 }
 
 function deckTexture(dw: number, dd: number, layer: Layer, color: DeviceColor) {
@@ -200,7 +219,11 @@ export function buildLaptop(): DeviceMesh {
     setColor(color: DeviceColor) {
       const c = deviceColors(color)
       alu.color.setHex(c.body)
+      alu.metalness = c.metalness
+      alu.roughness = c.roughness
       hingeMat.color.setHex(c.hinge)
+      hingeMat.metalness = c.clay ? c.metalness : 0.9
+      hingeMat.roughness = c.clay ? c.roughness : 0.45
       if (color === painted) return
       painted = color
       for (const [tex, layer] of [
