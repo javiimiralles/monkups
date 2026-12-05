@@ -14,7 +14,22 @@ import { FRAME_STYLES, type Rotation } from '../domain/styles'
 import { MAX_SCREENS, selectedScreenId, useEditor } from '../state/editorStore'
 import { LAYOUT_PRESETS } from '../domain/layout'
 import { ANGLE_PRESETS, DEVICE_COLORS, type AnglePreset, type DeviceColor } from '../render3d/angles'
-import { FONTS, fontFamily, type FontId, type Overlay } from '../domain/overlays'
+import {
+  FONTS,
+  fontFamily,
+  isAnnotationOverlay,
+  isTextOverlay,
+  type ArrowHead,
+  type ArrowOverlay,
+  type CalloutOverlay,
+  type CalloutShape,
+  type FontId,
+  type Overlay,
+  type OverlayKind,
+  type RedactMode,
+  type RedactOverlay,
+  type TextLikeOverlay,
+} from '../domain/overlays'
 import {
   extractMagicGradientsFromUrl,
   getCachedMagicGradients,
@@ -836,7 +851,96 @@ function ExtrasPanel() {
 const WEIGHTS = [300, 400, 500, 600, 700, 800, 900]
 const IMAGE_TYPES = 'image/png,image/jpeg,image/svg+xml,image/webp'
 
-/** Text, CTA buttons and logos above the screens: add them, pick one, edit it. */
+const OVERLAY_TITLES: Record<OverlayKind, string> = {
+  text: 'Text',
+  button: 'Button',
+  logo: 'Logo',
+  redact: 'Redact',
+  arrow: 'Arrow',
+  callout: 'Callout',
+}
+
+const REDACT_MODES: { value: RedactMode; label: string }[] = [
+  { value: 'blur', label: 'Blur' },
+  { value: 'pixelate', label: 'Pixelate' },
+  { value: 'solid', label: 'Solid' },
+]
+
+const ARROW_HEADS: { value: ArrowHead; label: string }[] = [
+  { value: 'end', label: 'End' },
+  { value: 'both', label: 'Both' },
+  { value: 'none', label: 'None' },
+]
+
+const CALLOUT_SHAPES: { value: CalloutShape; label: string }[] = [
+  { value: 'rect', label: 'Rectangle' },
+  { value: 'ellipse', label: 'Ellipse' },
+]
+
+function OverlayIcon({ kind }: { kind: OverlayKind }) {
+  switch (kind) {
+    case 'redact':
+      return (
+        <svg className="overlay-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <rect x="2" y="3.5" width="12" height="9" rx="2" fill="none" stroke="currentColor" strokeWidth="1.4" />
+          <path d="M5 6.5h2v2H5zm4 0h2v2H9zm-2 2h2v2H7z" fill="currentColor" />
+        </svg>
+      )
+    case 'arrow':
+      return (
+        <svg className="overlay-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <path
+            d="M2.5 11.5Q7 4.5 13 5.5m-3.2-2.3L13.2 5.6 10.6 8.6"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )
+    case 'callout':
+      return (
+        <svg className="overlay-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <rect x="2.2" y="3.2" width="11.6" height="9.6" rx="2.2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        </svg>
+      )
+    case 'logo':
+      return (
+        <svg className="overlay-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <rect x="2.5" y="2.5" width="11" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.3" />
+          <circle cx="6" cy="6" r="1.2" fill="currentColor" />
+          <path d="M3.5 12 7 8.5l2 2 1.8-1.8 2.2 3.3" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
+        </svg>
+      )
+    case 'button':
+      return (
+        <svg className="overlay-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <rect x="2" y="4.5" width="12" height="7" rx="3.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+          <path d="M5.5 8h5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
+      )
+    default:
+      return (
+        <svg className="overlay-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <path d="M3.5 4h9M8 4v8.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      )
+  }
+}
+
+function overlaySummary(o: Overlay): string {
+  if (o.kind === 'logo') return 'Logo'
+  if (o.kind === 'redact') {
+    const label = o.mode === 'blur' ? 'Blur' : o.mode === 'pixelate' ? 'Pixelate' : 'Solid'
+    return `${label} mask`
+  }
+  if (o.kind === 'arrow') return o.curve === 0 ? 'Straight arrow' : 'Curved arrow'
+  if (o.kind === 'callout') return o.shape === 'ellipse' ? 'Ellipse highlight' : 'Box highlight'
+  return o.text.trim().split('\n')[0] || 'Empty text'
+}
+
+/** Text, CTA buttons, logos and annotations above the screens: add them, pick one, edit it. */
 function TextPanel() {
   const s = useEditor()
   const logoRef = useRef<HTMLInputElement>(null)
@@ -844,15 +948,31 @@ function TextPanel() {
   const selection = s.selection
   const selected = selection?.kind === 'overlay' ? s.overlays.find((o) => o.id === selection.id) : undefined
   const index = selected ? s.overlays.indexOf(selected) : -1
-  const name = (o: Overlay) => (o.kind === 'logo' ? 'Logo' : o.text.trim().split('\n')[0] || 'Empty text')
 
   return (
     <>
-      <Group title="Text & logos" note="Above the screens">
+      <Group title="Text & annotations" note="Above the screens">
         <div className="row-actions">
           <button onClick={() => s.addOverlay('text')}>Add text</button>
           <button onClick={() => s.addOverlay('button')}>Add button</button>
           <button onClick={() => logoRef.current?.click()}>Add logo</button>
+        </div>
+        <div className="annotation-section">
+          <span className="subhead">Annotations</span>
+          <div className="annotation-actions" role="group" aria-label="Add annotation">
+            <button type="button" onClick={() => s.addOverlay('redact')}>
+              <OverlayIcon kind="redact" />
+              Redact
+            </button>
+            <button type="button" onClick={() => s.addOverlay('arrow')}>
+              <OverlayIcon kind="arrow" />
+              Arrow
+            </button>
+            <button type="button" onClick={() => s.addOverlay('callout')}>
+              <OverlayIcon kind="callout" />
+              Callout
+            </button>
+          </div>
         </div>
         <input
           ref={logoRef}
@@ -872,18 +992,22 @@ function TextPanel() {
                 aria-pressed={o.id === selected?.id}
                 onClick={() => s.set({ selection: { kind: 'overlay', id: o.id } })}
               >
+                <OverlayIcon kind={o.kind} />
                 <small>{o.kind}</small>
-                {name(o)}
+                <span className="overlay-name">{overlaySummary(o)}</span>
               </button>
             ))}
           </div>
         )}
-        <p className="hint">Double-click a text on the canvas to edit it in place.</p>
+        <p className="hint">Double-click text to edit in place. Drag corners to resize annotations (Shift locks ratio).</p>
       </Group>
 
       {selected && (
-        <Group title={selected.kind === 'logo' ? 'Logo' : selected.kind === 'button' ? 'Button' : 'Text'}>
-          {selected.kind !== 'logo' && <TextFields overlay={selected} />}
+        <Group title={OVERLAY_TITLES[selected.kind]}>
+          {isTextOverlay(selected) && <TextFields overlay={selected} />}
+          {selected.kind === 'redact' && <RedactFields overlay={selected} />}
+          {selected.kind === 'arrow' && <ArrowFields overlay={selected} />}
+          {selected.kind === 'callout' && <CalloutFields overlay={selected} />}
           {selected.kind === 'logo' && (
             <>
               <button onClick={() => replaceRef.current?.click()}>Replace image</button>
@@ -909,6 +1033,17 @@ function TextPanel() {
             step={0.5}
             onChange={(width) => s.setOverlay(selected.id, { width })}
           />
+          {isAnnotationOverlay(selected) && (
+            <Range
+              label="Height"
+              unit="%"
+              value={Math.round(selected.height * 10) / 10}
+              min={2}
+              max={100}
+              step={0.5}
+              onChange={(height) => s.setOverlay(selected.id, { height })}
+            />
+          )}
           <Range
             label="Rotation"
             unit="°"
@@ -943,8 +1078,136 @@ function TextPanel() {
   )
 }
 
+function RedactFields({ overlay: o }: { overlay: RedactOverlay }) {
+  const s = useEditor()
+  const set = (patch: Record<string, unknown>) => s.setOverlay(o.id, patch)
+  return (
+    <>
+      <Choice<RedactMode>
+        cols={3}
+        value={o.mode}
+        options={REDACT_MODES}
+        onChange={(mode) => set({ mode })}
+      />
+      {o.mode !== 'solid' && (
+        <Range
+          label="Intensity"
+          value={o.intensity}
+          min={1}
+          max={30}
+          step={1}
+          onChange={(intensity) => set({ intensity })}
+        />
+      )}
+      {o.mode === 'solid' && (
+        <label className="color">
+          Color
+          <input type="color" value={o.color} onChange={(e) => set({ color: e.target.value })} />
+        </label>
+      )}
+      <Range
+        label="Corner radius"
+        unit="px"
+        value={o.radius}
+        min={0}
+        max={60}
+        step={1}
+        onChange={(radius) => set({ radius })}
+      />
+    </>
+  )
+}
+
+function ArrowFields({ overlay: o }: { overlay: ArrowOverlay }) {
+  const s = useEditor()
+  const set = (patch: Record<string, unknown>) => s.setOverlay(o.id, patch)
+  return (
+    <>
+      <label className="color">
+        Color
+        <input type="color" value={o.color} onChange={(e) => set({ color: e.target.value })} />
+      </label>
+      <Range
+        label="Stroke width"
+        value={o.strokeWidth}
+        min={1}
+        max={12}
+        step={0.5}
+        onChange={(strokeWidth) => set({ strokeWidth })}
+      />
+      <Range
+        label="Curve"
+        value={o.curve}
+        min={-50}
+        max={50}
+        step={1}
+        onChange={(curve) => set({ curve })}
+      />
+      <Choice<ArrowHead>
+        cols={3}
+        value={o.head}
+        options={ARROW_HEADS}
+        onChange={(head) => set({ head })}
+      />
+    </>
+  )
+}
+
+function CalloutFields({ overlay: o }: { overlay: CalloutOverlay }) {
+  const s = useEditor()
+  const set = (patch: Record<string, unknown>) => s.setOverlay(o.id, patch)
+  return (
+    <>
+      <Choice<CalloutShape>
+        cols={2}
+        value={o.shape}
+        options={CALLOUT_SHAPES}
+        onChange={(shape) => set({ shape })}
+      />
+      <div className="pair">
+        <label className="color">
+          Stroke
+          <input type="color" value={o.color} onChange={(e) => set({ color: e.target.value })} />
+        </label>
+        <label className="color">
+          Fill
+          <input type="color" value={o.fill} onChange={(e) => set({ fill: e.target.value })} />
+        </label>
+      </div>
+      <Range
+        label="Stroke width"
+        value={o.strokeWidth}
+        min={1}
+        max={12}
+        step={0.5}
+        onChange={(strokeWidth) => set({ strokeWidth })}
+      />
+      <Range
+        label="Fill opacity"
+        unit="%"
+        value={o.fillOpacity}
+        min={0}
+        max={100}
+        step={1}
+        onChange={(fillOpacity) => set({ fillOpacity })}
+      />
+      {o.shape === 'rect' && (
+        <Range
+          label="Corner radius"
+          unit="px"
+          value={o.radius}
+          min={0}
+          max={60}
+          step={1}
+          onChange={(radius) => set({ radius })}
+        />
+      )}
+    </>
+  )
+}
+
 /** Content and type settings of a text or button overlay; buttons add their pill. */
-function TextFields({ overlay: o }: { overlay: Exclude<Overlay, { kind: 'logo' }> }) {
+function TextFields({ overlay: o }: { overlay: TextLikeOverlay }) {
   const s = useEditor()
   const set = (patch: Record<string, unknown>) => s.setOverlay(o.id, patch)
   return (

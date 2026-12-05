@@ -265,11 +265,48 @@ describe('overlays', () => {
     expect(state().overlays[0]).toMatchObject({ text: 'Premiamos tus compras' })
   })
 
+  it('adds redact, arrow, and callout annotations and selects each one', () => {
+    const redactId = state().addOverlay('redact')
+    expect(state().selection).toEqual({ kind: 'overlay', id: redactId })
+    const arrowId = state().addOverlay('arrow')
+    expect(state().selection).toEqual({ kind: 'overlay', id: arrowId })
+    const calloutId = state().addOverlay('callout')
+    expect(state().selection).toEqual({ kind: 'overlay', id: calloutId })
+    expect(state().overlays.map((o) => o.kind)).toEqual(['redact', 'arrow', 'callout'])
+  })
+
   it('only edits text and button overlays inline', async () => {
     state().addLogo(png())
     await flush()
-    state().startEditing(state().overlays[0].id)
-    expect(state().editing).toBeNull()
+    const redactId = state().addOverlay('redact')
+    const arrowId = state().addOverlay('arrow')
+    const calloutId = state().addOverlay('callout')
+
+    for (const id of [state().overlays[0].id, redactId, arrowId, calloutId]) {
+      state().startEditing(id)
+      expect(state().editing).toBeNull()
+    }
+  })
+
+  it('updates, duplicates, reorders, removes, and saves annotations across project records', async () => {
+    const redactId = state().addOverlay('redact')
+    state().setOverlay(redactId, { mode: 'pixelate', intensity: 22, height: 18 })
+    const copyId = state().duplicateOverlay(redactId)!
+    expect(state().overlays[1]).toMatchObject({ kind: 'redact', mode: 'pixelate', intensity: 22, height: 18 })
+    expect(state().overlays[1].x).toBe(state().overlays[0].x + 2)
+
+    state().moveOverlay(copyId, -1)
+    expect(ids()).toEqual([copyId, redactId])
+
+    const record = await toRecord('ann', 'Annotations')
+    expect(record.overlayImages).toEqual({})
+    state().newProject()
+    state().openProject(record)
+    expect(state().overlays.map((o) => o.id)).toEqual([copyId, redactId])
+    expect(state().overlays[0]).toMatchObject({ kind: 'redact', mode: 'pixelate', intensity: 22 })
+
+    state().removeOverlay(copyId)
+    expect(ids()).toEqual([redactId])
   })
 
   it('saves and reopens a logo with its image blob', async () => {
@@ -510,6 +547,63 @@ describe('undo and redo', () => {
     state().setOverlay(id, { x: startX + 1.5, y: state().overlays[0].y })
     state().undo()
     expect(state().overlays[0].x).toBe(startX)
+  })
+
+  it('coalesces continuous annotation slider edits and keeps discrete mode changes separate', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1000)
+
+    const redactId = state().addOverlay('redact')
+    const arrowId = state().addOverlay('arrow')
+    const calloutId = state().addOverlay('callout')
+    const basePast = state().past.length
+
+    // Rapid intensity updates coalesce into a single undo entry.
+    vi.advanceTimersByTime(500)
+    state().setOverlay(redactId, { intensity: 16 })
+    vi.advanceTimersByTime(80)
+    state().setOverlay(redactId, { intensity: 20 })
+    vi.advanceTimersByTime(80)
+    state().setOverlay(redactId, { intensity: 24 })
+    expect(state().past).toHaveLength(basePast + 1)
+
+    // Rapid arrow curve + strokeWidth updates coalesce per key set.
+    vi.advanceTimersByTime(500)
+    state().setOverlay(arrowId, { curve: 10 })
+    vi.advanceTimersByTime(80)
+    state().setOverlay(arrowId, { curve: 25 })
+    expect(state().past).toHaveLength(basePast + 2)
+
+    vi.advanceTimersByTime(500)
+    state().setOverlay(arrowId, { strokeWidth: 6 })
+    vi.advanceTimersByTime(80)
+    state().setOverlay(arrowId, { strokeWidth: 9 })
+    expect(state().past).toHaveLength(basePast + 3)
+
+    // Rapid callout height + fillOpacity updates coalesce.
+    vi.advanceTimersByTime(500)
+    state().setOverlay(calloutId, { height: 28 })
+    vi.advanceTimersByTime(80)
+    state().setOverlay(calloutId, { height: 36 })
+    expect(state().past).toHaveLength(basePast + 4)
+
+    vi.advanceTimersByTime(500)
+    state().setOverlay(calloutId, { fillOpacity: 25 })
+    vi.advanceTimersByTime(80)
+    state().setOverlay(calloutId, { fillOpacity: 40 })
+    expect(state().past).toHaveLength(basePast + 5)
+
+    // Discrete mode changes never coalesce even within 400ms.
+    vi.advanceTimersByTime(50)
+    state().setOverlay(redactId, { mode: 'pixelate' })
+    vi.advanceTimersByTime(50)
+    state().setOverlay(redactId, { mode: 'solid' })
+    expect(state().past).toHaveLength(basePast + 7)
+
+    state().undo()
+    expect(state().overlays[0]).toMatchObject({ mode: 'pixelate' })
+    state().undo()
+    expect(state().overlays[0]).toMatchObject({ mode: 'blur' })
   })
 
   it('records discrete undoable entries for MCP apply_design patches', () => {
