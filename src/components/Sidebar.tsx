@@ -16,6 +16,11 @@ import { LAYOUT_PRESETS } from '../domain/layout'
 import { ANGLE_PRESETS, DEVICE_COLORS, type AnglePreset, type DeviceColor } from '../render3d/angles'
 import { FONTS, fontFamily, type FontId, type Overlay } from '../domain/overlays'
 import {
+  extractMagicGradientsFromUrl,
+  getCachedMagicGradients,
+  type MagicGradient,
+} from '../domain/magicBackground'
+import {
   DevicePreview,
   FillPreview,
   RadiusPreview,
@@ -446,6 +451,71 @@ function BackgroundPanel() {
   // Follow background changes made elsewhere (templates, opened projects).
   useEffect(() => setImageTab(bg.kind === 'image'), [bg.kind])
 
+  const selectedId = selectedScreenId(s.selection)
+  const activeMediaUrl =
+    (selectedId ? s.media[selectedId]?.url : undefined) ??
+    s.screens.map((sc) => s.media[sc.id]?.url).find((url): url is string => Boolean(url))
+
+  const [magicGradients, setMagicGradients] = useState<MagicGradient[]>(() =>
+    activeMediaUrl ? (getCachedMagicGradients(activeMediaUrl) ?? []) : [],
+  )
+  const [magicLoading, setMagicLoading] = useState(false)
+
+  useEffect(() => {
+    if (!activeMediaUrl) {
+      setMagicGradients([])
+      setMagicLoading(false)
+      return
+    }
+    const cached = getCachedMagicGradients(activeMediaUrl)
+    if (cached) {
+      setMagicGradients(cached)
+      setMagicLoading(false)
+      return
+    }
+    let cancelled = false
+    setMagicLoading(true)
+    extractMagicGradientsFromUrl(activeMediaUrl)
+      .then((gradients) => {
+        if (cancelled) return
+        setMagicGradients(gradients)
+        setMagicLoading(false)
+      })
+      .catch(() => {
+        if (cancelled) return
+        setMagicGradients([])
+        setMagicLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [activeMediaUrl])
+
+  const applyMagicGradient = (g: MagicGradient) => {
+    setImageTab(false)
+    s.set({ background: { kind: 'gradient', from: g.from, to: g.to, angle: g.angle } })
+  }
+
+  const matchScreenshot = async () => {
+    if (!activeMediaUrl) return
+    const existing = magicGradients.length > 0 ? magicGradients : getCachedMagicGradients(activeMediaUrl)
+    if (existing?.length) {
+      setMagicGradients(existing)
+      applyMagicGradient(existing[0])
+      return
+    }
+    setMagicLoading(true)
+    try {
+      const extracted = await extractMagicGradientsFromUrl(activeMediaUrl)
+      setMagicGradients(extracted)
+      if (extracted[0]) applyMagicGradient(extracted[0])
+    } catch {
+      setMagicGradients([])
+    } finally {
+      setMagicLoading(false)
+    }
+  }
+
   const kinds = {
     transparent: { kind: 'transparent' },
     solid: { kind: 'solid', color: '#1e1e1e' },
@@ -482,6 +552,58 @@ function BackgroundPanel() {
             s.set({ background: { ...kinds[kind] } })
           }}
         />
+
+        <div className="magic-bg">
+          <button
+            type="button"
+            className="magic-btn"
+            disabled={!activeMediaUrl || magicLoading}
+            title={
+              !activeMediaUrl
+                ? 'Add a screenshot first to match its colors'
+                : 'Generate a gradient matched to the active screenshot'
+            }
+            onClick={() => void matchScreenshot()}
+          >
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path
+                d="M8 1.5 9.5 6.5 14.5 8 9.5 9.5 8 14.5 6.5 9.5 1.5 8 6.5 6.5Z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinejoin="round"
+              />
+            </svg>
+            {magicLoading ? 'Matching…' : 'Match screenshot'}
+          </button>
+          {magicGradients.length > 0 && (
+            <div className="magic-swatches" role="group" aria-label="Matched screenshot gradients">
+              {magicGradients.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  className="magic-swatch"
+                  title={`${g.label} (${g.from} to ${g.to})`}
+                  aria-pressed={
+                    !imageTab &&
+                    bg.kind === 'gradient' &&
+                    bg.from.toLowerCase() === g.from.toLowerCase() &&
+                    bg.to.toLowerCase() === g.to.toLowerCase() &&
+                    bg.angle === g.angle
+                  }
+                  onClick={() => applyMagicGradient(g)}
+                >
+                  <span
+                    className="magic-chip"
+                    aria-hidden="true"
+                    style={{ background: `linear-gradient(${g.angle}deg, ${g.from}, ${g.to})` }}
+                  />
+                  <span className="caption">{g.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
         {!imageTab && bg.kind === 'solid' && (
           <label className="color">
