@@ -22,8 +22,9 @@ type Progress = (done: number, total: number) => void
 /**
  * Renders the stage once per frame: sets the playhead synchronously, then rasterizes the DOM.
  * Video codecs have no alpha here, so every frame is flattened onto white like JPEG exports.
- * 3D canvases are drawn once at the export ratio: the animation pose is a CSS transform around them,
- * so their pixels are the same in every frame.
+ * `withCapture` locks 3D canvases to the export pixel ratio; on every `flushSync` playhead update,
+ * `Device3D` redraws synchronously inside `useLayoutEffect` before `domToCanvas` reads the canvas,
+ * so realistic 3D devices render a fresh animated WebGL camera frame for every exported video frame.
  */
 async function renderFrames(
   node: HTMLElement,

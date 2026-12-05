@@ -24,6 +24,10 @@ export type ScreenSettings = {
   /** Camera angle and body colour of realistic (3D) devices; other devices ignore them. */
   angle: AnglePreset
   color: DeviceColor
+  /** Custom 3D camera orbit angles in degrees; when omitted, falls back to `angle` preset. */
+  camera?: { azimuth: number; elevation: number }
+  /** Laptop 3D lid opening angle in degrees (0 = closed, 90 = upright, 106 = default); ignored by other devices. */
+  lidAngle?: number
   /** Editable browser chrome text (URL in Safari & Chrome, tab title in Chrome); other devices ignore them. */
   browserUrl?: string
   browserTitle?: string

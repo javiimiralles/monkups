@@ -1,12 +1,29 @@
-import { useEffect, useRef } from 'react'
-import type { AnglePreset, DeviceColor, DeviceModel } from '../render3d/angles'
-import type { DeviceRenderer } from '../render3d/renderer'
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import { cameraAnimationAt, type AnimationPreset } from '../domain/animation'
+import {
+  DEFAULT_LID_ANGLE,
+  clampLidAngle,
+  presetAngles,
+  type AnglePreset,
+  type CameraAngles,
+  type DeviceColor,
+  type DeviceModel,
+} from '../render3d/angles'
+import type { DeviceRenderer, RenderOptions } from '../render3d/renderer'
 import { DISPLAY_RATIO, beforeCapture } from '../export/captureHooks'
 
 type Props = {
   model: DeviceModel
   angle: AnglePreset
   color: DeviceColor
+  /** Custom 3D camera orbit angles in degrees; omitted falls back to `angle` preset. */
+  camera?: { azimuth: number; elevation: number }
+  /** Laptop 3D lid opening angle in degrees; defaults to 106. */
+  lidAngle?: number
+  /** Active animation preset for true 3D camera animation. */
+  animationPreset?: AnimationPreset
+  /** Normalized playhead in [0, 1] while previewing or exporting; null when static. */
+  playhead?: number | null
   /** Blob URL of the screenshot shown on the device screen. */
   src?: string
   /** Size in stage pixels; the canvas fills it. */
@@ -17,8 +34,22 @@ type Props = {
 /**
  * A realistic device drawn by three.js into a transparent canvas, so backgrounds, scenes and overlays
  * stay DOM layers. three.js loads on first use. Exports re-render it at their pixel ratio through `beforeCapture`.
+ *
+ * Redraws run inside `useLayoutEffect` so synchronous React updates (`flushSync` in video export) paint
+ * the updated 3D WebGL camera frame before DOM rasterization reads the canvas.
  */
-export function Device3D({ model, angle, color, src, width, height }: Props) {
+export function Device3D({
+  model,
+  angle,
+  color,
+  camera,
+  lidAngle,
+  animationPreset = 'none',
+  playhead = null,
+  src,
+  width,
+  height,
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const live = useRef({
     renderer: null as DeviceRenderer | null,
@@ -27,8 +58,55 @@ export function Device3D({ model, angle, color, src, width, height }: Props) {
     rendererReady: Promise.resolve(),
     screenReady: Promise.resolve(),
   })
-  const opts = useRef({ model, angle, color, width, height })
-  opts.current = { model, angle, color, width, height }
+
+  const animated = playhead !== null && animationPreset !== 'none'
+  const preset = presetAngles(model, angle)
+  const baseCamera: CameraAngles = {
+    azimuth: camera?.azimuth ?? preset.azimuth,
+    elevation: camera?.elevation ?? preset.elevation,
+    fov: preset.fov,
+  }
+  const baseLidAngle = lidAngle ?? DEFAULT_LID_ANGLE
+
+  let renderCamera: CameraAngles = baseCamera
+  let renderLidAngle = baseLidAngle
+  let renderZoom = 1
+  let stableBounds: RenderOptions['stableBounds']
+
+  if (animated) {
+    const delta = cameraAnimationAt(animationPreset, playhead)
+    renderCamera = {
+      azimuth: baseCamera.azimuth + delta.dAzimuth,
+      elevation: baseCamera.elevation + delta.dElevation,
+      fov: (baseCamera.fov ?? preset.fov) + delta.dFov,
+    }
+    renderLidAngle = clampLidAngle(baseLidAngle + delta.dLidAngle)
+    renderZoom = delta.zoom
+    stableBounds = { camera: baseCamera, lidAngle: baseLidAngle }
+  }
+
+  const opts = useRef<Omit<RenderOptions, 'screen' | 'pixelRatio'>>({
+    model,
+    angle,
+    color,
+    camera: renderCamera,
+    lidAngle: renderLidAngle,
+    zoom: renderZoom,
+    stableBounds,
+    width,
+    height,
+  })
+  opts.current = {
+    model,
+    angle,
+    color,
+    camera: renderCamera,
+    lidAngle: renderLidAngle,
+    zoom: renderZoom,
+    stableBounds,
+    width,
+    height,
+  }
   const draw = () => {
     const l = live.current
     l.renderer?.render({ ...opts.current, screen: l.screen, pixelRatio: l.ratio })
@@ -81,7 +159,22 @@ export function Device3D({ model, angle, color, src, width, height }: Props) {
     }
   }, [src])
 
-  useEffect(draw, [model, angle, color, width, height])
+  useLayoutEffect(draw, [
+    model,
+    angle,
+    color,
+    renderCamera.azimuth,
+    renderCamera.elevation,
+    renderCamera.fov,
+    renderLidAngle,
+    renderZoom,
+    animated,
+    baseCamera.azimuth,
+    baseCamera.elevation,
+    baseLidAngle,
+    width,
+    height,
+  ])
 
   return <canvas ref={canvasRef} className="device-3d" style={{ width, height, display: 'block' }} />
 }

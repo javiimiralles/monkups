@@ -15,12 +15,25 @@ const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'a #rrggbb colour')
 const percent = z.number().min(0).max(100)
 
 const screen = z.strictObject({
-  deviceId: ids(DEVICES).describe('Device frame; *-3d are realistic 3D models that use angle and color'),
+  deviceId: ids(DEVICES).describe('Device frame; *-3d are realistic 3D models that use angle, color, camera and lidAngle'),
   dx: z.number().min(-60).max(60).optional().describe('Offset from the layout slot, % of stage width'),
   dy: z.number().min(-60).max(60).optional().describe('Offset from the layout slot, % of stage height'),
   scale: z.number().min(0.2).max(2).optional().describe('Size relative to the layout slot'),
   angle: oneOf(ANGLE_PRESETS).optional(),
   color: oneOf(DEVICE_COLORS).optional(),
+  camera: z
+    .strictObject({
+      azimuth: z.number().min(-180).max(180),
+      elevation: z.number().min(-80).max(85),
+    })
+    .optional()
+    .describe('Custom 3D camera orbit angles in degrees; overrides the angle preset'),
+  lidAngle: z
+    .number()
+    .min(0)
+    .max(140)
+    .optional()
+    .describe('Laptop 3D lid opening angle in degrees (0 = closed, 90 = upright, 106 = default)'),
   browserUrl: z.string().max(120).optional().describe('URL shown in the address bar of browser frames'),
   browserTitle: z.string().max(80).optional().describe('Tab title shown in Chrome browser frames'),
 })
@@ -147,7 +160,12 @@ export function applyDesignPatch(current: Settings, patch: DesignPatch): Setting
     ...current,
     ...rest,
     screens: screens
-      ? screens.map((s, i) => ({ ...(current.screens[i] ?? newScreen(s.deviceId)), ...s }))
+      ? screens.map((s, i) => {
+          const next = { ...(current.screens[i] ?? newScreen(s.deviceId)), ...s }
+          // Switching to a named angle preset without specifying custom camera clears stale custom angles.
+          if (s.angle !== undefined && s.camera === undefined) delete next.camera
+          return next
+        })
       : current.screens,
     overlays: overlays
       ? [

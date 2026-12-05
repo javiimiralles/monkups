@@ -20,6 +20,8 @@ export interface DeviceMesh {
   setColor(color: DeviceColor): void
   /** Shows `tex` on the screen (cover fit), or a dark screen for null. The caller owns `tex`. */
   setScreen(tex: Texture | null): void
+  /** Sets the laptop lid opening angle in degrees (0 = closed, 90 = upright, 106 = default). */
+  setLidAngle?(deg: number): void
   dispose(): void
 }
 

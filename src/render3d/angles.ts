@@ -15,6 +15,19 @@ export const DEVICE_COLORS: readonly DeviceColor[] = ['silver', 'space-black']
 
 export type Vec3 = [number, number, number]
 
+/** Custom 3D camera orbit angles in degrees; azimuth 0 faces the screen, negative moves camera left. */
+export interface CameraAngles {
+  azimuth: number
+  elevation: number
+  fov?: number
+}
+
+/** Default laptop lid opening angle in degrees from closed (90° = vertical, 106° = 16° lean back). */
+export const DEFAULT_LID_ANGLE = 106
+export const LID_ANGLE_RANGE = { min: 0, max: 140 } as const
+export const ELEVATION_LIMITS = { min: -80, max: 85 } as const
+export const FOV_LIMITS = { min: 15, max: 70 } as const
+
 export interface CameraPose {
   /** Unit vector from the device towards the camera. */
   direction: Vec3
@@ -43,9 +56,28 @@ const POSES: Record<DeviceModel, Record<AnglePreset, [number, number, number]>> 
 }
 
 const rad = (deg: number) => (deg * Math.PI) / 180
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 
-export function cameraPose(model: DeviceModel, angle: AnglePreset): CameraPose {
-  const [az, el, fov] = POSES[model][angle]
+export function clampLidAngle(deg: number): number {
+  return clamp(deg, LID_ANGLE_RANGE.min, LID_ANGLE_RANGE.max)
+}
+
+export function clampElevation(deg: number): number {
+  return clamp(deg, ELEVATION_LIMITS.min, ELEVATION_LIMITS.max)
+}
+
+/** Exact azimuth, elevation and FOV (in degrees) of a named preset for `model`. */
+export function presetAngles(model: DeviceModel, angle: AnglePreset): { azimuth: number; elevation: number; fov: number } {
+  const [azimuth, elevation, fov] = POSES[model][angle]
+  return { azimuth, elevation, fov }
+}
+
+export function cameraPose(model: DeviceModel, angle: AnglePreset, customCamera?: Partial<CameraAngles>): CameraPose {
+  const base = presetAngles(model, angle)
+  const az = customCamera?.azimuth ?? base.azimuth
+  // Clamp elevation away from ±90° so lookAt with world-up (0, 1, 0) never hits pole singularity.
+  const el = clampElevation(customCamera?.elevation ?? base.elevation)
+  const fov = clamp(customCamera?.fov ?? base.fov, FOV_LIMITS.min, FOV_LIMITS.max)
   const tilt = model === 'phone' && angle === 'top' ? -Math.PI / 2 : 0
   const direction: Vec3 = [
     Math.sin(rad(az)) * Math.cos(rad(el)),

@@ -606,6 +606,43 @@ describe('undo and redo', () => {
     expect(state().overlays[0]).toMatchObject({ mode: 'blur' })
   })
 
+  it('coalesces rapid 3D camera and lidAngle drags while keeping angle presets discrete', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1000)
+
+    const id = state().screens[0].id
+    state().setScreen(id, { deviceId: 'laptop-3d' })
+    const pastAfterDevice = state().past.length
+
+    state().setScreen(id, { camera: { azimuth: 10, elevation: 14 } })
+    vi.advanceTimersByTime(80)
+    state().setScreen(id, { camera: { azimuth: 20, elevation: 14 } })
+    vi.advanceTimersByTime(80)
+    state().setScreen(id, { camera: { azimuth: 30, elevation: 14 } })
+    expect(state().past).toHaveLength(pastAfterDevice + 1)
+
+    vi.advanceTimersByTime(80)
+    state().setScreen(id, { lidAngle: 112 })
+    vi.advanceTimersByTime(80)
+    state().setScreen(id, { lidAngle: 120 })
+    expect(state().past).toHaveLength(pastAfterDevice + 2)
+
+    // Clicking an angle preset creates a discrete undo step even inside the coalesce window.
+    vi.advanceTimersByTime(50)
+    state().setScreen(id, { angle: 'top', camera: undefined })
+    expect(state().past).toHaveLength(pastAfterDevice + 3)
+
+    state().undo()
+    expect(state().screens[0].camera).toEqual({ azimuth: 30, elevation: 14 })
+    expect(state().screens[0].lidAngle).toBe(120)
+
+    state().undo()
+    expect(state().screens[0].lidAngle).toBeUndefined()
+
+    state().undo()
+    expect(state().screens[0].camera).toBeUndefined()
+  })
+
   it('records discrete undoable entries for MCP apply_design patches', () => {
     const first = applyDesignPatch(pickSettings(state()), { ratio: '16:9', radius: 32 })
     state().set(first)

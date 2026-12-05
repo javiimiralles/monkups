@@ -1,5 +1,12 @@
 import { Matrix4, PerspectiveCamera, Vector3 } from 'three'
-import { cameraPose, type AnglePreset, type DeviceModel } from './angles'
+import {
+  DEFAULT_LID_ANGLE,
+  cameraPose,
+  type AnglePreset,
+  type CameraAngles,
+  type DeviceModel,
+  type Vec3,
+} from './angles'
 import { laptopBounds } from './laptop'
 import { phoneBounds } from './phone'
 
@@ -18,12 +25,30 @@ export interface Framing {
   aspect: number
 }
 
+export interface FramingOptions {
+  /** Custom camera angles (azimuth, elevation, optional fov); omitted fields fall back to the preset. */
+  camera?: Partial<CameraAngles>
+  /** Laptop lid opening angle in degrees (defaults to DEFAULT_LID_ANGLE). */
+  lidAngle?: number
+  /** Camera zoom factor (> 1 zooms closer, < 1 zooms further out; defaults to 1). */
+  zoom?: number
+  /**
+   * Resting pose used as a stable framing anchor during 3D camera animations, so orbiting or moving
+   * the laptop lid never causes auto-framing to pump scale or jump frame-to-frame.
+   */
+  stableBounds?: {
+    camera?: Partial<CameraAngles>
+    lidAngle?: number
+  }
+}
+
 const PADDING = 0.04
 
-export function framing(model: DeviceModel, angle: AnglePreset): Framing {
-  const pose = cameraPose(model, angle)
-  const tiltM = new Matrix4().makeRotationX(pose.tilt)
-  const pts = (model === 'phone' ? phoneBounds() : laptopBounds()).map((p) => new Vector3(...p).applyMatrix4(tiltM))
+function buildBounds(model: DeviceModel, tilt: number, lidAngle: number) {
+  const tiltM = new Matrix4().makeRotationX(tilt)
+  const pts = (model === 'phone' ? phoneBounds() : laptopBounds(lidAngle)).map((p) =>
+    new Vector3(...p).applyMatrix4(tiltM),
+  )
 
   const min = new Vector3(Infinity, Infinity, Infinity)
   const max = new Vector3(-Infinity, -Infinity, -Infinity)
@@ -41,15 +66,22 @@ export function framing(model: DeviceModel, angle: AnglePreset): Framing {
   center.divideScalar(pts.length)
   const radius = Math.max(...pts.map((p) => p.distanceTo(center)))
 
-  const camera = new PerspectiveCamera(pose.fov, 1, 1, 10_000)
-  const dist = (radius / Math.sin(((pose.fov / 2) * Math.PI) / 180)) * 1.05
-  camera.position.copy(center).addScaledVector(new Vector3(...pose.direction), dist)
-  camera.near = Math.max(dist - radius * 1.5, 1)
-  camera.far = dist + radius * 1.5
+  return { pts, floorY: min.y, footprint, center, radius }
+}
+
+function buildCamera(center: Vector3, radius: number, direction: Vec3, fov: number, clipRadius = radius) {
+  const camera = new PerspectiveCamera(fov, 1, 1, 10_000)
+  const dist = (radius / Math.sin(((fov / 2) * Math.PI) / 180)) * 1.05
+  camera.position.copy(center).addScaledVector(new Vector3(...direction), dist)
+  camera.near = Math.max(dist - clipRadius * 1.5, 1)
+  camera.far = dist + clipRadius * 1.5
   camera.lookAt(center)
   camera.updateMatrixWorld()
   camera.updateProjectionMatrix()
+  return camera
+}
 
+function projectRegion(pts: Vector3[], camera: PerspectiveCamera) {
   const region = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity }
   for (const p of pts) {
     const q = p.clone().project(camera)
@@ -64,11 +96,51 @@ export function framing(model: DeviceModel, angle: AnglePreset): Framing {
   region.maxX += padX
   region.minY -= padY
   region.maxY += padY
+  return region
+}
+
+export function framing(model: DeviceModel, angle: AnglePreset, options?: FramingOptions): Framing {
+  const pose = cameraPose(model, angle, options?.camera)
+  const lidAngle = options?.lidAngle ?? DEFAULT_LID_ANGLE
+  const current = buildBounds(model, pose.tilt, lidAngle)
+
+  let camera: PerspectiveCamera
+  let region: Framing['region']
+
+  if (options?.stableBounds) {
+    const basePose = cameraPose(model, angle, options.stableBounds.camera)
+    const baseLid = options.stableBounds.lidAngle ?? DEFAULT_LID_ANGLE
+    const base = buildBounds(model, basePose.tilt, baseLid)
+    const baseCamera = buildCamera(base.center, base.radius, basePose.direction, basePose.fov)
+    region = projectRegion(base.pts, baseCamera)
+    camera = buildCamera(
+      base.center,
+      base.radius,
+      pose.direction,
+      pose.fov,
+      Math.max(base.radius, current.radius),
+    )
+  } else {
+    camera = buildCamera(current.center, current.radius, pose.direction, pose.fov)
+    region = projectRegion(current.pts, camera)
+  }
+
+  const zoom = Math.max(0.25, options?.zoom ?? 1)
+  if (zoom !== 1) {
+    const cx = (region.minX + region.maxX) / 2
+    const cy = (region.minY + region.maxY) / 2
+    const halfW = (region.maxX - region.minX) / (2 * zoom)
+    const halfH = (region.maxY - region.minY) / (2 * zoom)
+    region.minX = cx - halfW
+    region.maxX = cx + halfW
+    region.minY = cy - halfH
+    region.maxY = cy + halfH
+  }
 
   return {
     tilt: pose.tilt,
-    floorY: min.y,
-    footprint,
+    floorY: current.floorY,
+    footprint: current.footprint,
     camera,
     region,
     aspect: (region.maxX - region.minX) / (region.maxY - region.minY),
@@ -76,7 +148,8 @@ export function framing(model: DeviceModel, angle: AnglePreset): Framing {
 }
 
 /** Width / height of the device (with its shadow) as seen from `angle`, so a layout can size the canvas. */
-export const projectedAspect = (model: DeviceModel, angle: AnglePreset) => framing(model, angle).aspect
+export const projectedAspect = (model: DeviceModel, angle: AnglePreset, options?: FramingOptions) =>
+  framing(model, angle, options).aspect
 
 /**
  * Crops `f.camera` to the device region, widened to `canvasAspect` so nothing is stretched,

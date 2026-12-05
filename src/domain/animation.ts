@@ -28,7 +28,31 @@ export type Pose = { scale: number; tx: number; ty: number; rx: number; ry: numb
 
 export const IDENTITY: Pose = { scale: 1, tx: 0, ty: 0, rx: 0, ry: 0, rz: 0 }
 
+/** Per-frame 3D camera & laptop lid deltas applied on top of a realistic device's resting camera pose. */
+export type CameraAnimationDelta = {
+  /** Horizontal orbit delta in degrees. */
+  dAzimuth: number
+  /** Vertical orbit delta in degrees. */
+  dElevation: number
+  /** Vertical FOV delta in degrees. */
+  dFov: number
+  /** Camera zoom factor (1 = resting framing, > 1 = closer, < 1 = further back). */
+  zoom: number
+  /** Laptop lid opening delta in degrees (0 = unchanged, negative = more closed; ignored for phone). */
+  dLidAngle: number
+}
+
+export const CAMERA_ANIMATION_IDENTITY: CameraAnimationDelta = {
+  dAzimuth: 0,
+  dElevation: 0,
+  dFov: 0,
+  zoom: 1,
+  dLidAngle: 0,
+}
+
+const clamp01 = (t: number) => Math.max(0, Math.min(1, t))
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)
+const easeOut = (t: number) => 1 - (1 - t) ** 3
 const easeOutBack = (t: number) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 const ZOOM = 1.6
@@ -54,6 +78,70 @@ export function poseAt(preset: AnimationPreset, t: number): Pose {
     }
     default:
       return IDENTITY
+  }
+}
+
+/** Real 3D camera animation deltas for realistic 3D devices at normalized time t in [0, 1]. */
+export function cameraAnimationAt(preset: AnimationPreset, t: number): CameraAnimationDelta {
+  const u = clamp01(t)
+  const e = easeInOut(u)
+  switch (preset) {
+    case 'zoom-in':
+      return {
+        dAzimuth: lerp(0, -14, e),
+        dElevation: lerp(0, 4, e),
+        dFov: lerp(0, -4, e),
+        zoom: lerp(1, 1.38, e),
+        dLidAngle: 0,
+      }
+    case 'zoom-out':
+      return {
+        dAzimuth: lerp(14, 0, e),
+        dElevation: lerp(4, 0, e),
+        dFov: lerp(-4, 0, e),
+        zoom: lerp(1.38, 1, e),
+        dLidAngle: 0,
+      }
+    case 'pan-down':
+      return {
+        dAzimuth: lerp(-6, 6, e),
+        dElevation: lerp(22, -14, e),
+        dFov: 0,
+        zoom: 1.22,
+        dLidAngle: 0,
+      }
+    case 'tilt':
+      return {
+        dAzimuth: lerp(0, -28, e),
+        dElevation: lerp(0, 12, e),
+        dFov: lerp(0, 3, e),
+        zoom: lerp(1, 0.94, e),
+        dLidAngle: 0,
+      }
+    case 'pop': {
+      const eo = easeOut(u)
+      return {
+        dAzimuth: lerp(-24, 0, eo),
+        dElevation: lerp(12, 0, eo),
+        dFov: lerp(4, 0, eo),
+        zoom: lerp(0.68, 1, easeOutBack(u)),
+        dLidAngle: lerp(-34, 0, eo),
+      }
+    }
+    case 'float': {
+      // One full periodic orbit: returns cleanly to the resting pose at both t = 0 and t = 1.
+      const wave = Math.sin(2 * Math.PI * u)
+      const arc = (1 - Math.cos(2 * Math.PI * u)) / 2
+      return {
+        dAzimuth: 8 * wave,
+        dElevation: 4 * arc,
+        dFov: 0,
+        zoom: 1 - 0.03 * arc,
+        dLidAngle: 0,
+      }
+    }
+    default:
+      return CAMERA_ANIMATION_IDENTITY
   }
 }
 

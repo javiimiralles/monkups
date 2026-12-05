@@ -13,7 +13,14 @@ import {
 import { FRAME_STYLES, type Rotation } from '../domain/styles'
 import { MAX_SCREENS, selectedScreenId, useEditor } from '../state/editorStore'
 import { LAYOUT_PRESETS } from '../domain/layout'
-import { ANGLE_PRESETS, DEVICE_COLORS, type AnglePreset, type DeviceColor } from '../render3d/angles'
+import {
+  ANGLE_PRESETS,
+  DEFAULT_LID_ANGLE,
+  DEVICE_COLORS,
+  presetAngles,
+  type AnglePreset,
+  type DeviceColor,
+} from '../render3d/angles'
 import {
   FONTS,
   fontFamily,
@@ -74,7 +81,7 @@ function Choice<T>({
   cols,
 }: {
   options: Option<T>[]
-  value: T
+  value: T | null
   onChange: (v: T) => void
   disabled?: boolean
   cols?: number
@@ -400,25 +407,80 @@ function FramePanel() {
         />
       </Group>
 
-      {realistic && (
-        <>
-          <Group title="Angle" note={many ? `Screen ${index + 1}` : undefined}>
-            <Choice
-              cols={3}
-              value={screen.angle}
-              options={ANGLE_PRESETS.map((a) => ({ value: a, label: ANGLE_LABELS[a] }))}
-              onChange={(angle) => s.setScreen(screen.id, { angle })}
-            />
-          </Group>
-          <Group title="Color">
-            <Choice
-              value={screen.color}
-              options={DEVICE_COLORS.map((c) => ({ value: c, label: COLOR_LABELS[c] }))}
-              onChange={(color) => s.setScreen(screen.id, { color })}
-            />
-          </Group>
-        </>
-      )}
+      {realistic &&
+        (() => {
+          const model = device.model ?? 'phone'
+          const preset = presetAngles(model, screen.angle)
+          const azimuth = Math.round(screen.camera?.azimuth ?? preset.azimuth)
+          const elevation = Math.round(screen.camera?.elevation ?? preset.elevation)
+          const lidAngle = Math.round(screen.lidAngle ?? DEFAULT_LID_ANGLE)
+          const hasCustomCamera =
+            screen.camera !== undefined &&
+            (Math.round(screen.camera.azimuth) !== preset.azimuth ||
+              Math.round(screen.camera.elevation) !== preset.elevation)
+          const hasCustomLid =
+            model === 'laptop' && screen.lidAngle !== undefined && Math.round(screen.lidAngle) !== DEFAULT_LID_ANGLE
+          const customCamera = hasCustomCamera || hasCustomLid
+          return (
+            <>
+              <Group title="Camera" note={many ? `Screen ${index + 1}` : undefined}>
+                <Choice
+                  cols={3}
+                  value={hasCustomCamera ? null : screen.angle}
+                  options={ANGLE_PRESETS.map((a) => ({ value: a, label: ANGLE_LABELS[a] }))}
+                  onChange={(angle) => s.setScreen(screen.id, { angle, camera: undefined })}
+                />
+                <Range
+                  label="Azimuth"
+                  unit="°"
+                  value={azimuth}
+                  min={-180}
+                  max={180}
+                  onChange={(v) => s.setScreen(screen.id, { camera: { azimuth: v, elevation } })}
+                />
+                <Range
+                  label="Elevation"
+                  unit="°"
+                  value={elevation}
+                  min={-45}
+                  max={85}
+                  onChange={(v) => s.setScreen(screen.id, { camera: { azimuth, elevation: v } })}
+                />
+                {model === 'laptop' && (
+                  <Range
+                    label="Lid angle"
+                    unit="°"
+                    value={lidAngle}
+                    min={0}
+                    max={140}
+                    onChange={(v) => s.setScreen(screen.id, { lidAngle: v })}
+                  />
+                )}
+                <button
+                  type="button"
+                  className="link"
+                  disabled={!customCamera}
+                  onClick={() =>
+                    s.setScreen(screen.id, {
+                      camera: undefined,
+                      ...(model === 'laptop' ? { lidAngle: undefined } : {}),
+                    })
+                  }
+                >
+                  Reset camera
+                </button>
+                <p className="hint">Hold Shift and drag on the canvas to orbit.</p>
+              </Group>
+              <Group title="Color">
+                <Choice
+                  value={screen.color}
+                  options={DEVICE_COLORS.map((c) => ({ value: c, label: COLOR_LABELS[c] }))}
+                  onChange={(color) => s.setScreen(screen.id, { color })}
+                />
+              </Group>
+            </>
+          )
+        })()}
 
       {!realistic && (
         <>

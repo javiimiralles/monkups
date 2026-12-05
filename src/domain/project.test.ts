@@ -86,6 +86,42 @@ describe('applyTemplate', () => {
     expect(plainBrowser.screens[0].browserUrl).toBeUndefined()
     expect(plainBrowser.screens[0].browserTitle).toBeUndefined()
   })
+
+  it('applies template 3D camera and lidAngle without leaking earlier custom camera values', () => {
+    const current = [
+      {
+        id: 'a',
+        deviceId: 'laptop-3d',
+        dx: 0,
+        dy: 0,
+        scale: 1,
+        angle: 'front' as const,
+        color: 'silver' as const,
+        camera: { azimuth: 55, elevation: 30 },
+        lidAngle: 80,
+      },
+    ]
+    const customTemplate = applyTemplate(
+      {
+        id: 'custom-3d',
+        name: 'Custom 3D',
+        settings: {
+          screens: [{ deviceId: 'laptop-3d', camera: { azimuth: -20, elevation: 15 }, lidAngle: 120 }],
+        },
+      },
+      current,
+    )
+    expect(customTemplate.screens[0]).toMatchObject({
+      id: 'a',
+      deviceId: 'laptop-3d',
+      camera: { azimuth: -20, elevation: 15 },
+      lidAngle: 120,
+    })
+
+    const hero = applyTemplate(TEMPLATES.find((t) => t.id === 'laptop-hero-3d')!, current)
+    expect(hero.screens[0].camera).toBeUndefined()
+    expect(hero.screens[0].lidAngle).toBeUndefined()
+  })
 })
 
 describe('TEMPLATES', () => {
@@ -168,6 +204,37 @@ describe('restoreSettings', () => {
     expect(restored[0].browserTitle).toBe('Documentation')
     expect(restored[1].browserUrl).toBeUndefined()
     expect(restored[1].browserTitle).toBeUndefined()
+  })
+
+  it('restores saved 3D camera and lidAngle while keeping older screens without them unchanged', () => {
+    const screens = [
+      {
+        id: 'c1',
+        deviceId: 'laptop-3d',
+        dx: 0,
+        dy: 0,
+        scale: 1,
+        angle: 'three-quarter-left' as const,
+        color: 'space-black' as const,
+        camera: { azimuth: -45, elevation: 28 },
+        lidAngle: 118,
+      },
+      {
+        id: 'c2',
+        deviceId: 'phone-3d',
+        dx: 0,
+        dy: 0,
+        scale: 1,
+        angle: 'front' as const,
+        color: 'silver' as const,
+      },
+    ]
+    const restored = restoreSettings({ screens }).screens
+    expect(restored).toEqual(screens)
+    expect(restored[0].camera).toEqual({ azimuth: -45, elevation: 28 })
+    expect(restored[0].lidAngle).toBe(118)
+    expect(restored[1].camera).toBeUndefined()
+    expect(restored[1].lidAngle).toBeUndefined()
   })
 })
 
