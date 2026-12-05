@@ -1,33 +1,39 @@
 import { domToBlob, domToPng } from 'modern-screenshot'
 import { DISPLAY_RATIO, withCapture } from './captureHooks'
+import { exportFilename } from './exportFilename'
 
 // The stage is shown through a CSS scale transform; offset sizes ignore it, so the export keeps full resolution.
 const fullSize = (node: HTMLElement) => ({ width: node.offsetWidth, height: node.offsetHeight })
 
-export function saveBlob(blob: Blob, extension: string) {
+export function saveBlob(blob: Blob, extension: string, projectName?: string | null) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `monkups-${Date.now()}.${extension}`
+  a.download = exportFilename(projectName, extension)
   a.click()
   // Give the browser time to start the download before releasing the blob.
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
-export async function downloadImage(node: HTMLElement, format: 'png' | 'jpeg', scale: number) {
-  // JPEG has no alpha: flatten a transparent background onto white.
-  const blob = await withCapture(scale, () =>
-    format === 'png'
-      ? domToBlob(node, { scale, ...fullSize(node), type: 'image/png' })
-      : domToBlob(node, {
-          scale,
-          ...fullSize(node),
-          type: 'image/jpeg',
-          quality: 0.95,
-          backgroundColor: '#ffffff',
-        }),
-  )
-  saveBlob(blob, format === 'png' ? 'png' : 'jpg')
+export async function downloadImage(
+  node: HTMLElement,
+  format: 'png' | 'jpeg' | 'webp',
+  scale: number,
+  projectName?: string | null,
+) {
+  // JPEG has no alpha: flatten a transparent background onto white. PNG and WebP preserve transparency.
+  const blob = await withCapture(scale, () => {
+    if (format === 'png') return domToBlob(node, { scale, ...fullSize(node), type: 'image/png' })
+    if (format === 'webp') return domToBlob(node, { scale, ...fullSize(node), type: 'image/webp', quality: 0.92 })
+    return domToBlob(node, {
+      scale,
+      ...fullSize(node),
+      type: 'image/jpeg',
+      quality: 0.95,
+      backgroundColor: '#ffffff',
+    })
+  })
+  saveBlob(blob, format === 'jpeg' ? 'jpg' : format, projectName)
 }
 
 export async function copyImage(node: HTMLElement, scale: number) {
