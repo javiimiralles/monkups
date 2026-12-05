@@ -112,6 +112,8 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
         radius={radius}
         shadow={shadowCss(shadow.mode, shadow.opacity)}
         frameStyle={frameStyle}
+        browserUrl={s.browserUrl}
+        browserTitle={s.browserTitle}
       >
         {media[s.id] ? (
           <img src={media[s.id].url} alt={`Screen ${i + 1}`} className="media" />

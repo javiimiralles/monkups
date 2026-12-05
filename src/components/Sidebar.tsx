@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ANIMATION_PRESETS, ZOOM_PRESETS } from '../domain/animation'
 import { DEVICE_GROUPS, DEVICES, getDevice } from '../domain/devices'
 import {
@@ -271,6 +271,8 @@ function FramePanel() {
 
   const many = s.screens.length > 1
   const index = s.screens.indexOf(screen)
+  const browserUrlId = useId()
+  const browserTitleId = useId()
 
   return (
     <>
@@ -306,6 +308,39 @@ function FramePanel() {
           </button>
         )}
       </Group>
+
+      {device.kind === 'browser' && (
+        <Group title="Browser bar" note={many ? `Screen ${index + 1}` : undefined}>
+          <div className="field">
+            <label htmlFor={browserUrlId}>Address URL</label>
+            <input
+              id={browserUrlId}
+              type="text"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              maxLength={120}
+              placeholder="https://example.com"
+              value={screen.browserUrl ?? ''}
+              onChange={(e) => s.setScreen(screen.id, { browserUrl: e.target.value })}
+            />
+          </div>
+          {device.browser === 'chrome' && (
+            <div className="field">
+              <label htmlFor={browserTitleId}>Tab title</label>
+              <input
+                id={browserTitleId}
+                type="text"
+                maxLength={80}
+                placeholder="Page title"
+                value={screen.browserTitle ?? ''}
+                onChange={(e) => s.setScreen(screen.id, { browserTitle: e.target.value })}
+              />
+            </div>
+          )}
+        </Group>
+      )}
 
       <Group title="Layout">
         <Choice

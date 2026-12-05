@@ -22,6 +22,24 @@ describe('DesignPatchSchema', () => {
     const twice = { kind: 'text', id: 'title' }
     expect(DesignPatchSchema.safeParse({ overlays: [twice, twice] }).success).toBe(false)
   })
+
+  it('validates browserUrl and browserTitle length limits', () => {
+    expect(
+      DesignPatchSchema.safeParse({
+        screens: [{ deviceId: 'chrome-light', browserUrl: 'https://example.com', browserTitle: 'Home' }],
+      }).success,
+    ).toBe(true)
+    expect(
+      DesignPatchSchema.safeParse({
+        screens: [{ deviceId: 'safari-light', browserUrl: 'x'.repeat(121) }],
+      }).success,
+    ).toBe(false)
+    expect(
+      DesignPatchSchema.safeParse({
+        screens: [{ deviceId: 'chrome-dark', browserTitle: 'x'.repeat(81) }],
+      }).success,
+    ).toBe(false)
+  })
 })
 
 describe('applyDesignPatch', () => {
@@ -56,6 +74,33 @@ describe('applyDesignPatch', () => {
     expect(out.overlays[2]).toMatchObject({ kind: 'button', text: 'Get it', fill: '#ffffff' })
     expect(applyDesignPatch(design, parse({ overlays: [] })).overlays).toEqual([logo])
   })
+
+  it('applies, preserves, and clears browserUrl and browserTitle on screens', () => {
+    const set = applyDesignPatch(
+      design,
+      parse({
+        screens: [
+          { deviceId: 'chrome-light', browserUrl: 'https://monkups.app', browserTitle: 'Monkups' },
+          { deviceId: 'safari-dark', browserUrl: 'https://example.com' },
+        ],
+      }),
+    )
+    expect(set.screens[0]).toMatchObject({
+      id: 'a',
+      deviceId: 'chrome-light',
+      browserUrl: 'https://monkups.app',
+      browserTitle: 'Monkups',
+    })
+    expect(set.screens[1]).toMatchObject({
+      id: 'b',
+      deviceId: 'safari-dark',
+      browserUrl: 'https://example.com',
+    })
+
+    const kept = applyDesignPatch(set, parse({ screens: [{ deviceId: 'chrome-dark' }, { deviceId: 'safari-light', browserUrl: '' }] }))
+    expect(kept.screens[0]).toMatchObject({ browserUrl: 'https://monkups.app', browserTitle: 'Monkups' })
+    expect(kept.screens[1].browserUrl).toBe('')
+  })
 })
 
 describe('describeDesign', () => {
@@ -66,5 +111,14 @@ describe('describeDesign', () => {
     )
     expect(out.screens.map((s) => s.image)).toEqual(['1206x2622', null])
     expect(JSON.stringify(out)).not.toContain('blob:')
+  })
+
+  it('includes browserUrl and browserTitle on described screens', () => {
+    const withBrowser = applyDesignPatch(
+      design,
+      parse({ screens: [{ deviceId: 'chrome-light', browserUrl: 'https://monkups.app', browserTitle: 'Docs' }] }),
+    )
+    const out = describeDesign(withBrowser, {})
+    expect(out.screens[0]).toMatchObject({ browserUrl: 'https://monkups.app', browserTitle: 'Docs' })
   })
 })

@@ -24,6 +24,9 @@ export type ScreenSettings = {
   /** Camera angle and body colour of realistic (3D) devices; other devices ignore them. */
   angle: AnglePreset
   color: DeviceColor
+  /** Editable browser chrome text (URL in Safari & Chrome, tab title in Chrome); other devices ignore them. */
+  browserUrl?: string
+  browserTitle?: string
 }
 
 export const MAX_SCREENS = 6
