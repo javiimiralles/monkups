@@ -297,3 +297,13 @@ textarea { width: 100%; resize: vertical; line-height: 1.4; }
 .overlay-list > button small { color: var(--muted); text-transform: uppercase; font-size: 10px; letter-spacing: 0.06em; width: 42px; flex: none; }
 .overlay-list > button[aria-pressed='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .check { display: flex; align-items: center; gap: 6px; }
+
+/* Project management (Projects tab) */
+.save-row { flex-wrap: wrap; }
+.card-title { overflow-wrap: anywhere; }
+.card-actions { flex-wrap: wrap; }
+.card-actions button { padding: 4px 8px; min-height: 28px; font-size: 12px; }
+.card-rename { display: grid; gap: 6px; }
+.card-rename input { min-height: 28px; padding: 4px 8px; }
+.card-rename-actions { display: flex; gap: 6px; }
+.card-rename-actions button { padding: 4px 10px; min-height: 28px; font-size: 12px; }
