@@ -1,28 +1,40 @@
 import { domToBlob, domToPng } from 'modern-screenshot'
+import { flushSync } from 'react-dom'
+import { frameSize, type RatioId } from '../domain/scene'
+import { useEditor } from '../state/editorStore'
 import { DISPLAY_RATIO, captureFilter, withCapture } from './captureHooks'
-import { exportFilename } from './exportFilename'
+import { batchArchiveFilename, batchEntryFilename, exportFilename } from './exportFilename'
+import { createZip, type ZipEntry } from './zip'
+
+export type ImageFormat = 'png' | 'jpeg' | 'webp'
+export type BatchProgress = (done: number, total: number, ratioId: RatioId) => void
 
 // The stage is shown through a CSS scale transform; offset sizes ignore it, so the export keeps full resolution.
 const fullSize = (node: HTMLElement) => ({ width: node.offsetWidth, height: node.offsetHeight })
 
-export function saveBlob(blob: Blob, extension: string, projectName?: string | null) {
+const nextFrame = () =>
+  new Promise<void>((resolve) => {
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => resolve())
+    else setTimeout(resolve, 0)
+  })
+
+export function saveBlobAs(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = exportFilename(projectName, extension)
+  a.download = filename
   a.click()
   // Give the browser time to start the download before releasing the blob.
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
-export async function downloadImage(
-  node: HTMLElement,
-  format: 'png' | 'jpeg' | 'webp',
-  scale: number,
-  projectName?: string | null,
-) {
+export function saveBlob(blob: Blob, extension: string, projectName?: string | null) {
+  saveBlobAs(blob, exportFilename(projectName, extension))
+}
+
+export async function renderImageBlob(node: HTMLElement, format: ImageFormat, scale: number): Promise<Blob> {
   // JPEG has no alpha: flatten a transparent background onto white. PNG and WebP preserve transparency.
-  const blob = await withCapture(scale, () => {
+  return withCapture(scale, () => {
     const base = { scale, ...fullSize(node), filter: captureFilter }
     if (format === 'png') return domToBlob(node, { ...base, type: 'image/png' })
     if (format === 'webp') return domToBlob(node, { ...base, type: 'image/webp', quality: 0.92 })
@@ -33,7 +45,79 @@ export async function downloadImage(
       backgroundColor: '#ffffff',
     })
   })
+}
+
+export async function downloadImage(
+  node: HTMLElement,
+  format: ImageFormat,
+  scale: number,
+  projectName?: string | null,
+) {
+  const blob = await renderImageBlob(node, format, scale)
   saveBlob(blob, format === 'jpeg' ? 'jpg' : format, projectName)
+}
+
+/**
+ * Renders the current scene at every ratio in `ratios` by transiently switching `ratio` outside undo/redo history,
+ * then packs multiple outputs into a single `.zip` (or downloads the single file directly when only one ratio is chosen).
+ */
+export async function exportBatchImages(
+  node: HTMLElement,
+  ratios: readonly RatioId[],
+  format: ImageFormat,
+  scale: number,
+  onProgress?: BatchProgress,
+  projectName?: string | null,
+): Promise<{ count: number; filename: string }> {
+  const unique = [...new Set(ratios)]
+  if (!unique.length) return { count: 0, filename: '' }
+
+  const ext = format === 'jpeg' ? 'jpg' : format
+  const originalRatio = useEditor.getState().ratio
+  const entries: ZipEntry[] = []
+  let singleResult: { blob: Blob; filename: string } | null = null
+
+  try {
+    for (let i = 0; i < unique.length; i++) {
+      const ratioId = unique[i]
+      // Transiently update ratio directly on Zustand state so undo/redo history stays untouched.
+      flushSync(() => {
+        useEditor.setState({ ratio: ratioId })
+      })
+      // Allow ResizeObserver, layout, and 3D WebGL canvases to settle at the new dimensions.
+      await nextFrame()
+      await nextFrame()
+
+      const blob = await renderImageBlob(node, format, scale)
+      const base = frameSize(ratioId)
+      const entryName = batchEntryFilename(
+        projectName,
+        ratioId,
+        { width: base.width * scale, height: base.height * scale },
+        ext,
+      )
+
+      if (unique.length === 1) {
+        singleResult = { blob, filename: entryName }
+      } else {
+        entries.push({ name: entryName, data: new Uint8Array(await blob.arrayBuffer()) })
+      }
+      onProgress?.(i + 1, unique.length, ratioId)
+    }
+  } finally {
+    flushSync(() => {
+      useEditor.setState({ ratio: originalRatio })
+    })
+  }
+
+  if (singleResult) {
+    saveBlobAs(singleResult.blob, singleResult.filename)
+    return { count: 1, filename: singleResult.filename }
+  }
+
+  const archiveName = batchArchiveFilename(projectName)
+  saveBlobAs(createZip(entries), archiveName)
+  return { count: entries.length, filename: archiveName }
 }
 
 export async function copyImage(node: HTMLElement, scale: number) {

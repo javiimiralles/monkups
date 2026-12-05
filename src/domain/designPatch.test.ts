@@ -167,6 +167,13 @@ describe('DesignPatchSchema', () => {
     expect(DesignPatchSchema.safeParse({ grain: -1 }).success).toBe(false)
     expect(DesignPatchSchema.safeParse({ grain: 101 }).success).toBe(false)
   })
+
+  it('accepts destination ratio presets and rejects unknown ratio ids', () => {
+    for (const ratio of ['og', 'x-post', 'linkedin', 'product-hunt', 'app-store-iphone', 'app-store-ipad']) {
+      expect(DesignPatchSchema.safeParse({ ratio }).success).toBe(true)
+    }
+    expect(DesignPatchSchema.safeParse({ ratio: 'unknown-ratio' }).success).toBe(false)
+  })
 })
 
 describe('applyDesignPatch', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exportFilename } from './exportFilename'
+import { batchArchiveFilename, batchEntryFilename, exportFilename } from './exportFilename'
 
 describe('exportFilename', () => {
   const now = 1_700_000_000_000
@@ -47,5 +47,49 @@ describe('exportFilename', () => {
 
   it('handles extensions with a leading dot', () => {
     expect(exportFilename('Landing Shot', '.webp', now)).toBe('landing-shot.webp')
+  })
+})
+
+describe('batchEntryFilename', () => {
+  it('combines project slug, destination preset id, dimensions, and extension', () => {
+    expect(batchEntryFilename('My App', 'og', { width: 1200, height: 630 }, 'png')).toBe('my-app-og-1200x630.png')
+    expect(batchEntryFilename('Launch Hero', 'x-post', { width: 3200, height: 1800 }, 'jpg')).toBe(
+      'launch-hero-x-post-3200x1800.jpg',
+    )
+    expect(batchEntryFilename('My App', 'app-store-iphone', { width: 1290, height: 2796 }, '.webp')).toBe(
+      'my-app-app-store-iphone-1290x2796.webp',
+    )
+  })
+
+  it('replaces colons in standard ratios with filesystem-safe x', () => {
+    expect(batchEntryFilename('My App', '1:1', { width: 1920, height: 1920 }, 'png')).toBe('my-app-1x1-1920x1920.png')
+    expect(batchEntryFilename('My App', '16:9', { width: 1920, height: 1080 }, 'png')).toBe('my-app-16x9-1920x1080.png')
+    expect(batchEntryFilename('My App', '9:16', { width: 2160, height: 3840 }, 'jpg')).toBe('my-app-9x16-2160x3840.jpg')
+  })
+
+  it('falls back to monkups prefix when project name is missing, empty, or Untitled', () => {
+    expect(batchEntryFilename(null, '1:1', { width: 1920, height: 1920 }, 'png')).toBe('monkups-1x1-1920x1920.png')
+    expect(batchEntryFilename(undefined, 'og', { width: 1200, height: 630 }, 'png')).toBe('monkups-og-1200x630.png')
+    expect(batchEntryFilename('Untitled', '4:3', { width: 1920, height: 1440 }, 'webp')).toBe(
+      'monkups-4x3-1920x1440.webp',
+    )
+    expect(batchEntryFilename('🚀✨', 'linkedin', { width: 1200, height: 627 }, 'png')).toBe(
+      'monkups-linkedin-1200x627.png',
+    )
+  })
+})
+
+describe('batchArchiveFilename', () => {
+  const now = 1_700_000_000_000
+
+  it('builds a slugified zip filename for named projects', () => {
+    expect(batchArchiveFilename('My App', now)).toBe('my-app-batch.zip')
+    expect(batchArchiveFilename('Café Launch v2!', now)).toBe('cafe-launch-v2-batch.zip')
+  })
+
+  it('falls back to timestamped monkups-batch zip when unnamed or Untitled', () => {
+    expect(batchArchiveFilename(null, now)).toBe(`monkups-batch-${now}.zip`)
+    expect(batchArchiveFilename('', now)).toBe(`monkups-batch-${now}.zip`)
+    expect(batchArchiveFilename('Untitled', now)).toBe(`monkups-batch-${now}.zip`)
   })
 })

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { BatchExportModal } from './components/BatchExportModal'
 import { Library, confirmDiscard, type LibraryTab } from './components/Library'
 import { Sidebar } from './components/Sidebar'
 import { Stage } from './components/Stage'
 import { DEFAULT_VIDEO_DURATION, effectiveDuration } from './domain/animation'
-import { frameSize } from './domain/scene'
+import { frameSize, ratioDisplayLabel } from './domain/scene'
 import { copyImage, downloadImage } from './export/exportImage'
 import { startAutosave } from './services/autosave'
 import {
@@ -61,6 +62,7 @@ export function App() {
   const exportDuration = effectiveDuration(animation, videoDurations)
   const video = isVideoFormat(exportFormat)
   const [library, setLibrary] = useState<LibraryTab | null>(null)
+  const [batchOpen, setBatchOpen] = useState(false)
   const [dragging, setDragging] = useState(false)
   const stageRef = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState('')
@@ -197,7 +199,7 @@ export function App() {
   const scale = video ? 1 : exportScale
   const label = [
     exportFormat === 'gif' ? null : `${width * scale} × ${height * scale}`,
-    ratio,
+    ratioDisplayLabel(ratio),
     video ? `${exportFormat.toUpperCase()} · ${exportDuration}s` : `${exportFormat.toUpperCase()} · ${exportScale}x`,
   ].filter(Boolean)
 
@@ -313,6 +315,9 @@ export function App() {
           <button disabled={locked} onClick={() => run('Copy', (n) => copyImage(n, exportScale))}>
             Copy
           </button>
+          <button disabled={locked} onClick={() => setBatchOpen(true)}>
+            Batch
+          </button>
           <button className="primary" disabled={locked} onClick={() => run('Export', exportCurrent)}>
             Export
           </button>
@@ -330,6 +335,13 @@ export function App() {
       </main>
       <Sidebar />
       {library && <Library tab={library} stageRef={stageRef} onClose={() => setLibrary(null)} />}
+      {batchOpen && (
+        <BatchExportModal
+          stageRef={stageRef}
+          onClose={() => setBatchOpen(false)}
+          onComplete={(summary) => setStatus(summary)}
+        />
+      )}
     </div>
   )
 }
