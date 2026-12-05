@@ -177,6 +177,9 @@ export function App() {
           <button className="ghost" onClick={() => setLibrary('templates')}>
             Templates
           </button>
+          <button className="ghost" onClick={() => setLibrary('brand-kits')}>
+            Brand Kits
+          </button>
           <button className="ghost" onClick={() => setLibrary('projects')}>
             Projects
           </button>

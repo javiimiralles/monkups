@@ -1,12 +1,12 @@
 import { useEffect, useState, type RefObject } from 'react'
-import { getDevice } from '../domain/devices'
-import { TEMPLATES, applyTemplate, type ProjectRecord } from '../domain/project'
-import { backgroundCss } from '../domain/scene'
+import type { ProjectRecord } from '../domain/project'
 import { thumbnailBlob } from '../export/exportImage'
 import { deleteProject, listProjects, saveProject } from '../services/projectDb'
 import { toRecord, useEditor } from '../state/editorStore'
+import { BrandKitsTab } from './BrandKitsTab'
+import { TemplatesTab } from './TemplatesTab'
 
-export type LibraryTab = 'templates' | 'projects'
+export type LibraryTab = 'templates' | 'brand-kits' | 'projects'
 
 type Props = { tab: LibraryTab; stageRef: RefObject<HTMLDivElement | null>; onClose: () => void }
 
@@ -20,7 +20,7 @@ async function snapshot(node: HTMLElement, id: string, name: string): Promise<Pr
 
 export function Library({ tab: initialTab, stageRef, onClose }: Props) {
   const [tab, setTab] = useState(initialTab)
-  const { project, screens, overlays, set, openProject } = useEditor()
+  const { project, set, openProject } = useEditor()
   const [projects, setProjects] = useState<ProjectRecord[]>([])
   const [name, setName] = useState(project?.name ?? 'Untitled')
   const [status, setStatus] = useState('')
@@ -67,10 +67,13 @@ export function Library({ tab: initialTab, stageRef, onClose }: Props) {
       <div className="modal" role="dialog" aria-label="Library" onClick={(e) => e.stopPropagation()}>
         <header className="modal-head">
           <div className="seg" role="group" aria-label="Library section">
-            <button aria-pressed={tab === 'templates'} onClick={() => setTab('templates')}>
+            <button type="button" aria-pressed={tab === 'templates'} onClick={() => setTab('templates')}>
               Templates
             </button>
-            <button aria-pressed={tab === 'projects'} onClick={() => setTab('projects')}>
+            <button type="button" aria-pressed={tab === 'brand-kits'} onClick={() => setTab('brand-kits')}>
+              Brand Kits
+            </button>
+            <button type="button" aria-pressed={tab === 'projects'} onClick={() => setTab('projects')}>
               Projects
             </button>
           </div>
@@ -82,29 +85,9 @@ export function Library({ tab: initialTab, stageRef, onClose }: Props) {
         </header>
 
         {tab === 'templates' ? (
-          <div className="cards">
-            {TEMPLATES.map((t) => {
-              const settings = applyTemplate(t, screens, overlays)
-              return (
-                <button
-                  key={t.id}
-                  className="card"
-                  onClick={() => {
-                    set(settings)
-                    onClose()
-                  }}
-                >
-                  <div className="card-preview" style={{ background: backgroundCss(settings.background) }}>
-                    <span className="tag">
-                      {getDevice(settings.screens[0].deviceId).label}
-                      {settings.screens.length > 1 && ` ×${settings.screens.length}`}
-                    </span>
-                  </div>
-                  <span>{t.name}</span>
-                </button>
-              )
-            })}
-          </div>
+          <TemplatesTab onClose={onClose} />
+        ) : tab === 'brand-kits' ? (
+          <BrandKitsTab onClose={onClose} />
         ) : (
           <>
             <div className="save-row">
