@@ -148,10 +148,13 @@ export function roundedSlab(w: number, h: number, r: number, depth: number, edge
   return smooth
 }
 
-/** Fits a screen texture to a screen of `aspect` with the requested framing. */
+/** Fits a screen texture (image or video) to a screen of `aspect` with the requested framing. */
 export function fitScreen(tex: Texture, aspect: number, framing?: ScreenFraming) {
-  const img = tex.image as { width: number; height: number }
-  const { repeat, offset } = screenFit(img.width / img.height, aspect, framing)
+  const img = tex.image as { width?: number; height?: number; videoWidth?: number; videoHeight?: number } | null
+  const width = img?.videoWidth || img?.width || 0
+  const height = img?.videoHeight || img?.height || 0
+  if (!width || !height) return
+  const { repeat, offset } = screenFit(width / height, aspect, framing)
   tex.wrapS = ClampToEdgeWrapping
   tex.wrapT = ClampToEdgeWrapping
   tex.repeat.set(repeat[0], repeat[1])

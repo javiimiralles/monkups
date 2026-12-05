@@ -2,10 +2,20 @@ import { useEffect, useRef, useState } from 'react'
 import { Library, confirmDiscard, type LibraryTab } from './components/Library'
 import { Sidebar } from './components/Sidebar'
 import { Stage } from './components/Stage'
+import { DEFAULT_VIDEO_DURATION, effectiveDuration } from './domain/animation'
 import { frameSize } from './domain/scene'
 import { copyImage, downloadImage } from './export/exportImage'
 import { startAutosave } from './services/autosave'
-import { MAX_SCREENS, isVideoFormat, selectedScreenId, useEditor, type ExportFormat } from './state/editorStore'
+import {
+  MAX_SCREENS,
+  hasVideoMedia,
+  isSupportedScreenFile,
+  isVideoFormat,
+  isVideoMedia,
+  selectedScreenId,
+  useEditor,
+  type ExportFormat,
+} from './state/editorStore'
 
 const FORMATS: { id: ExportFormat; label: string }[] = [
   { id: 'png', label: 'PNG' },
@@ -43,6 +53,12 @@ export function App() {
   } = useEditor()
   const [busy, setBusy] = useState(false)
   const animated = animation.preset !== 'none'
+  const hasVideo = hasVideoMedia(media)
+  const canVideoExport = animated || hasVideo
+  const videoDurations = Object.values(media)
+    .filter(isVideoMedia)
+    .map((m) => m.duration ?? DEFAULT_VIDEO_DURATION)
+  const exportDuration = effectiveDuration(animation, videoDurations)
   const video = isVideoFormat(exportFormat)
   const [library, setLibrary] = useState<LibraryTab | null>(null)
   const [dragging, setDragging] = useState(false)
@@ -69,7 +85,7 @@ export function App() {
     const onPaste = (e: ClipboardEvent) => {
       // Pasting into a text field (project name, watermark) must not add a screen.
       if (isTyping(e.target)) return
-      const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'))
+      const file = [...(e.clipboardData?.files ?? [])].find(isSupportedScreenFile)
       if (!file) return
       const { screens, selection, replaceScreenMedia } = useEditor.getState()
       const selected = selectedScreenId(selection)
@@ -158,7 +174,7 @@ export function App() {
     await exportVideo(
       node,
       exportFormat,
-      animation.duration,
+      exportDuration,
       (done, total) => setStatus(`Rendering frame ${done}/${total}…`),
       project?.name,
     )
@@ -166,8 +182,9 @@ export function App() {
 
   const preview = () => {
     const start = performance.now()
+    const dur = exportDuration
     const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / (animation.duration * 1000))
+      const t = Math.min(1, (now - start) / (dur * 1000))
       set({ playhead: t })
       if (t < 1) requestAnimationFrame(tick)
       else setTimeout(() => set({ playhead: null }), 500)
@@ -181,7 +198,7 @@ export function App() {
   const label = [
     exportFormat === 'gif' ? null : `${width * scale} × ${height * scale}`,
     ratio,
-    video ? `${exportFormat.toUpperCase()} · ${animation.duration}s` : `${exportFormat.toUpperCase()} · ${exportScale}x`,
+    video ? `${exportFormat.toUpperCase()} · ${exportDuration}s` : `${exportFormat.toUpperCase()} · ${exportScale}x`,
   ].filter(Boolean)
 
   return (
@@ -260,20 +277,20 @@ export function App() {
           </div>
         </nav>
         <div className="export" role="group" aria-label="Export">
-          {animated && (
+          {canVideoExport && (
             <button disabled={busy || playhead !== null || editing !== null} onClick={preview}>
               Preview
             </button>
           )}
           <div className="seg" role="group" aria-label="Format">
             {FORMATS.map((f) => {
-              const needsAnimation = isVideoFormat(f.id) && !animated
+              const needsMotion = isVideoFormat(f.id) && !canVideoExport
               return (
                 <button
                   key={f.id}
                   aria-pressed={exportFormat === f.id}
-                  disabled={needsAnimation}
-                  title={needsAnimation ? 'Pick an animation in Extras to export video' : undefined}
+                  disabled={needsMotion}
+                  title={needsMotion ? 'Add a video or pick an animation in Extras to export video' : undefined}
                   onClick={() => set({ exportFormat: f.id })}
                 >
                   {f.label}

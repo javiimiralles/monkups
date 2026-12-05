@@ -314,40 +314,100 @@ function loadImageElement(imageUrl: string): Promise<HTMLImageElement> {
   })
 }
 
+function loadVideoFrameElement(videoUrl: string): Promise<HTMLVideoElement> {
+  return new Promise((resolve, reject) => {
+    const video = document.createElement('video')
+    video.muted = true
+    video.playsInline = true
+    video.preload = 'auto'
+    if (!videoUrl.startsWith('blob:') && !videoUrl.startsWith('data:')) {
+      video.crossOrigin = 'anonymous'
+    }
+    let settled = false
+    const cleanup = () => {
+      clearTimeout(timer)
+      video.onloadeddata = null
+      video.onerror = null
+    }
+    const fail = () => {
+      if (settled) return
+      settled = true
+      cleanup()
+      video.removeAttribute?.('src')
+      video.load?.()
+      reject(new Error('Failed to load video frame for color extraction'))
+    }
+    const timer = setTimeout(fail, 3000)
+    video.onloadeddata = () => {
+      if (settled) return
+      settled = true
+      cleanup()
+      resolve(video)
+    }
+    video.onerror = fail
+    video.src = videoUrl
+  })
+}
+
 /**
- * Samples an image URL on a small offscreen canvas (max 64x64) and returns 4 harmonic gradients.
- * Results are cached per image URL for instant reuse.
+ * Samples an image or video URL on a small offscreen canvas (max 64x64) and returns 4 harmonic gradients.
+ * Results are cached per media URL for instant reuse.
  */
-export async function extractMagicGradientsFromUrl(imageUrl: string): Promise<MagicGradient[]> {
-  const cached = gradientCache.get(imageUrl)
+export async function extractMagicGradientsFromUrl(
+  mediaUrl: string,
+  mediaKind: 'image' | 'video' = 'image',
+): Promise<MagicGradient[]> {
+  const cached = gradientCache.get(mediaUrl)
   if (cached) return cached
 
-  const img = await loadImageElement(imageUrl)
-  const srcWidth = img.naturalWidth || img.width || 1
-  const srcHeight = img.naturalHeight || img.height || 1
-  const scale = Math.min(1, MAX_SAMPLE_SIDE / Math.max(srcWidth, srcHeight))
-  const width = Math.max(1, Math.round(srcWidth * scale))
-  const height = Math.max(1, Math.round(srcHeight * scale))
+  let source: HTMLImageElement | HTMLVideoElement
+  let srcWidth: number
+  let srcHeight: number
+  let releaseVideo: (() => void) | null = null
 
-  const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  if (!ctx) {
-    const fallback = neutralFallbackGradients(50)
-    setCachedMagicGradients(imageUrl, fallback)
-    return fallback
+  if (mediaKind === 'video') {
+    const video = await loadVideoFrameElement(mediaUrl)
+    source = video
+    srcWidth = video.videoWidth || 1
+    srcHeight = video.videoHeight || 1
+    releaseVideo = () => {
+      video.removeAttribute?.('src')
+      video.load?.()
+    }
+  } else {
+    const img = await loadImageElement(mediaUrl)
+    source = img
+    srcWidth = img.naturalWidth || img.width || 1
+    srcHeight = img.naturalHeight || img.height || 1
   }
 
-  ctx.drawImage(img, 0, 0, width, height)
   try {
-    const { data } = ctx.getImageData(0, 0, width, height)
-    const gradients = extractMagicGradients(data, width, height)
-    setCachedMagicGradients(imageUrl, gradients)
-    return gradients
-  } catch {
-    const fallback = neutralFallbackGradients(50)
-    setCachedMagicGradients(imageUrl, fallback)
-    return fallback
+    const scale = Math.min(1, MAX_SAMPLE_SIDE / Math.max(srcWidth, srcHeight))
+    const width = Math.max(1, Math.round(srcWidth * scale))
+    const height = Math.max(1, Math.round(srcHeight * scale))
+
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) {
+      const fallback = neutralFallbackGradients(50)
+      setCachedMagicGradients(mediaUrl, fallback)
+      return fallback
+    }
+
+    ctx.drawImage(source, 0, 0, width, height)
+    try {
+      const { data } = ctx.getImageData(0, 0, width, height)
+      const gradients = extractMagicGradients(data, width, height)
+      setCachedMagicGradients(mediaUrl, gradients)
+      return gradients
+    } catch {
+      const fallback = neutralFallbackGradients(50)
+      setCachedMagicGradients(mediaUrl, fallback)
+      return fallback
+    }
+  } finally {
+    releaseVideo?.()
   }
 }

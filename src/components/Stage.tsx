@@ -31,9 +31,10 @@ import {
 } from '../domain/overlays'
 import { rotationCss } from '../domain/styles'
 import { presetAngles } from '../render3d/angles'
-import { MAX_SCREENS, selectedScreenId, useEditor } from '../state/editorStore'
+import { MAX_SCREENS, isVideoMedia, selectedScreenId, useEditor } from '../state/editorStore'
 import { Device3D } from './Device3D'
 import { DeviceFrame } from './DeviceFrame'
+import { ScreenVideo } from './ScreenVideo'
 
 /** Renders the scene at full export resolution, scaled down to fit the viewport. */
 export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
@@ -119,6 +120,7 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
     const posX = s.mediaPosX ?? 50
     const posY = s.mediaPosY ?? 50
     const zoom = s.mediaZoom ?? 1
+    const item = media[s.id]
     if (device.kind === '3d')
       return (
         <Device3D
@@ -129,7 +131,8 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
           lidAngle={s.lidAngle}
           animationPreset={animation.preset}
           playhead={playhead}
-          src={media[s.id]?.url}
+          src={item?.url}
+          mediaKind={item?.kind}
           mediaFit={s.mediaFit}
           mediaPosX={s.mediaPosX}
           mediaPosY={s.mediaPosY}
@@ -155,8 +158,12 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
         browserTitle={s.browserTitle}
         mediaFit={mediaFit}
       >
-        {media[s.id] ? (
-          <img src={media[s.id].url} alt={`Screen ${i + 1}`} className="media" style={mediaStyle} />
+        {item ? (
+          isVideoMedia(item) ? (
+            <ScreenVideo src={item.url} alt={`Screen ${i + 1}`} playhead={playhead} style={mediaStyle} />
+          ) : (
+            <img src={item.url} alt={`Screen ${i + 1}`} className="media" style={mediaStyle} />
+          )
         ) : (
           <div className="placeholder" />
         )}
@@ -204,7 +211,7 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
       <input
         ref={fileRef}
         type="file"
-        accept="image/*"
+        accept="image/*,video/*"
         multiple
         hidden
         onChange={(e) => {
@@ -228,7 +235,7 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
           </button>
         ) : (
           <button className="empty" onClick={() => fileRef.current?.click()}>
-            <strong>Add screenshots</strong>
+            <strong>Add screenshots or videos</strong>
             <span>Up to {MAX_SCREENS}. Paste with Ctrl+V, drop them here, or click to choose</span>
           </button>
         )}

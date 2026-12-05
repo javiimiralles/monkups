@@ -1,9 +1,10 @@
-import { PerspectiveCamera, Vector3 } from 'three'
+import { PerspectiveCamera, Texture, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { ANGLE_PRESETS, DEFAULT_LID_ANGLE } from './angles'
 import { applyFraming, framing, projectedAspect } from './fit'
 import { LAPTOP, laptopBounds } from './laptop'
 import { PHONE } from './phone'
+import { fitScreen } from './shapes'
 
 describe('projectedAspect', () => {
   it('frames the front phone close to its real proportions', () => {
@@ -124,5 +125,28 @@ describe('framing', () => {
     // Aspect stays locked to the resting pose while footprint follows the partially closed lid.
     expect(midAnim.aspect).toBeCloseTo(staticFrame.aspect)
     expect(midAnim.footprint[2]).toBeGreaterThan(staticFrame.footprint[2])
+  })
+})
+
+describe('fitScreen', () => {
+  it('uses videoWidth and videoHeight when the texture source is a video element', () => {
+    const tex = new Texture({ width: 0, height: 0, videoWidth: 1920, videoHeight: 1080 } as unknown as HTMLVideoElement)
+    fitScreen(tex, 0.5)
+    expect(tex.repeat.x).toBeCloseTo(0.5 / (16 / 9))
+    expect(tex.repeat.y).toBe(1)
+    expect(tex.offset.x).toBeCloseTo((1 - tex.repeat.x) / 2)
+    expect(tex.offset.y).toBe(0)
+  })
+
+  it('falls back to width and height for images and ignores zero-sized sources', () => {
+    const imgTex = new Texture({ width: 1000, height: 2000 } as unknown as HTMLImageElement)
+    fitScreen(imgTex, 1)
+    expect(imgTex.repeat.x).toBe(1)
+    expect(imgTex.repeat.y).toBeCloseTo(0.5)
+
+    const emptyTex = new Texture({ width: 0, height: 0 } as unknown as HTMLImageElement)
+    fitScreen(emptyTex, 1)
+    expect(emptyTex.repeat.x).toBe(1)
+    expect(emptyTex.repeat.y).toBe(1)
   })
 })

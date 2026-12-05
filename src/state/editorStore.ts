@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { DEFAULT_VIDEO_DURATION } from '../domain/animation'
 import {
   clearHistory,
   collectHistoryBlobUrls,
@@ -18,6 +19,7 @@ import {
   savedMedia,
   type MediaSize,
   type ProjectRecord,
+  type SavedScreenRecord,
   type ScreenSettings,
   type Settings,
 } from '../domain/project'
@@ -54,7 +56,14 @@ type Actions =
 
 type HistoryFields = 'past' | 'future' | 'canUndo' | 'canRedo'
 
-export type ScreenMedia = { url: string; size: MediaSize }
+export type MediaKind = 'image' | 'video'
+export type ScreenMedia = { url: string; size: MediaSize; kind?: MediaKind; duration?: number }
+
+export const isVideoMedia = (m?: ScreenMedia): boolean => m?.kind === 'video'
+export const hasVideoMedia = (media: Record<string, ScreenMedia>): boolean => Object.values(media).some(isVideoMedia)
+export const isSupportedScreenFile = (file: File): boolean =>
+  file.type.startsWith('image/') || file.type.startsWith('video/')
+
 export type Selection = { kind: 'screen' | 'overlay'; id: string } | null
 // Every overlay kind shares the placement keys; kind-specific keys are only sent for overlays of that kind.
 type OverlayPatch = Partial<Omit<Overlay, 'id' | 'kind'>> & Record<string, unknown>
@@ -245,10 +254,9 @@ export const useEditor = create<EditorState>((rawSet, get) => {
       }
     }
 
+    const canExportVideo = afterSettings.animation.preset !== 'none' || hasVideoMedia(merged.media)
     const formatPatch: Partial<EditorState> =
-      afterSettings.animation.preset === 'none' && isVideoFormat(merged.exportFormat)
-        ? { exportFormat: 'png' }
-        : {}
+      !canExportVideo && isVideoFormat(merged.exportFormat) ? { exportFormat: 'png' } : {}
 
     rawSet({ ...patch, ...historyPatch, ...formatPatch })
 
@@ -266,10 +274,9 @@ export const useEditor = create<EditorState>((rawSet, get) => {
     history = step.history
 
     const restored = step.snapshot
+    const canExportVideo = restored.animation.preset !== 'none' || hasVideoMedia(prev.media)
     const formatPatch: Partial<EditorState> =
-      restored.animation.preset === 'none' && isVideoFormat(prev.exportFormat)
-        ? { exportFormat: 'png' }
-        : {}
+      !canExportVideo && isVideoFormat(prev.exportFormat) ? { exportFormat: 'png' } : {}
 
     rawSet({
       ...restored,
@@ -299,15 +306,88 @@ export const useEditor = create<EditorState>((rawSet, get) => {
     img.src = url
   }
 
-  const loadMedia = (id: string, file: File) =>
+  // Videos are also placed by their intrinsic dimensions and report duration for preview/export.
+  const loadVideo = (file: File, onLoad: (url: string, size: MediaSize, duration: number) => boolean) => {
+    const url = URL.createObjectURL(file)
+    if (typeof document === 'undefined') {
+      URL.revokeObjectURL(url)
+      return
+    }
+    const video = document.createElement('video')
+    video.preload = 'metadata'
+    video.muted = true
+    video.playsInline = true
+    let settled = false
+    const cleanup = () => {
+      video.onloadedmetadata = null
+      video.onerror = null
+      video.removeAttribute?.('src')
+      video.load?.()
+    }
+    video.onloadedmetadata = () => {
+      if (settled) return
+      settled = true
+      const width = video.videoWidth
+      const height = video.videoHeight
+      const rawDuration = video.duration
+      const duration = Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : DEFAULT_VIDEO_DURATION
+      cleanup()
+      if (!width || !height || !onLoad(url, { width, height }, duration)) URL.revokeObjectURL(url)
+    }
+    video.onerror = () => {
+      if (settled) return
+      settled = true
+      cleanup()
+      URL.revokeObjectURL(url)
+    }
+    video.src = url
+  }
+
+  const probeVideoDuration = (id: string, url: string) => {
+    if (typeof document === 'undefined') return
+    const video = document.createElement('video')
+    video.preload = 'metadata'
+    video.muted = true
+    video.playsInline = true
+    const cleanup = () => {
+      video.onloadedmetadata = null
+      video.onerror = null
+      video.removeAttribute?.('src')
+      video.load?.()
+    }
+    video.onloadedmetadata = () => {
+      const dur = video.duration
+      cleanup()
+      if (!Number.isFinite(dur) || dur <= 0) return
+      const cur = get().media[id]
+      if (!cur || cur.url !== url) return
+      setState({ media: { ...get().media, [id]: { ...cur, duration: dur } } })
+    }
+    video.onerror = cleanup
+    video.src = url
+  }
+
+  const loadMedia = (id: string, file: File) => {
+    if (file.type.startsWith('video/')) {
+      loadVideo(file, (url, size, duration) => {
+        const { media, screens } = get()
+        // The screen may have been removed while the video loaded.
+        if (!screens.some((s) => s.id === id)) return false
+        revokeBlob(media[id]?.url)
+        setState({ media: { ...media, [id]: { url, size, kind: 'video', duration } } })
+        return true
+      })
+      return
+    }
     loadImage(file, (url, size) => {
       const { media, screens } = get()
       // The screen may have been removed while the image loaded.
       if (!screens.some((s) => s.id === id)) return false
       revokeBlob(media[id]?.url)
-      setState({ media: { ...media, [id]: { url, size } } })
+      setState({ media: { ...media, [id]: { url, size, kind: 'image' } } })
       return true
     })
+  }
 
   const addOverlays = (overlay: Overlay) =>
     setState({ overlays: [...get().overlays, overlay], selection: { kind: 'overlay', id: overlay.id } }, { record: true })
@@ -319,11 +399,16 @@ export const useEditor = create<EditorState>((rawSet, get) => {
       record.backgroundImage && settings.background.kind === 'image'
         ? { ...settings.background, url: URL.createObjectURL(record.backgroundImage) }
         : settings.background
-    const media = Object.fromEntries(
-      Object.entries(savedMedia(record, settings.screens)).map(([id, m]) => [
-        id,
-        { url: URL.createObjectURL(m.blob), size: m.size },
-      ]),
+    const toProbe: [string, string][] = []
+    const media: Record<string, ScreenMedia> = Object.fromEntries(
+      Object.entries(savedMedia(record, settings.screens)).map(([id, m]) => {
+        const url = URL.createObjectURL(m.blob)
+        if (m.blob.type.startsWith('video/')) {
+          if (m.duration === undefined) toProbe.push([id, url])
+          return [id, { url, size: m.size, kind: 'video', duration: m.duration ?? DEFAULT_VIDEO_DURATION }]
+        }
+        return [id, { url, size: m.size, kind: 'image' }]
+      }),
     )
     const images = record.overlayImages ?? {}
     // Saved logo URLs are dead; each logo gets a fresh URL for its saved image (none if it was lost).
@@ -343,6 +428,7 @@ export const useEditor = create<EditorState>((rawSet, get) => {
       },
       { resetHistory: true },
     )
+    toProbe.forEach(([id, url]) => probeVideoDuration(id, url))
   }
 
   const empty = {
@@ -361,35 +447,35 @@ export const useEditor = create<EditorState>((rawSet, get) => {
     exportFormat: 'png',
     exportScale: 1,
     addScreens: (files) => {
-      const images = files.filter((f) => f.type.startsWith('image/'))
-      if (!images.length) return 0
+      const supported = files.filter(isSupportedScreenFile)
+      if (!supported.length) return 0
       const { screens, media, selection } = get()
       const selected = screens.find((s) => s.id === selectedScreenId(selection))
       // The selected empty screen first, then the other empty ones, then new screens.
       const emptyIds = screens.filter((s) => !media[s.id]).map((s) => s.id)
-      const targets = (selected && !media[selected.id] ? [selected.id, ...emptyIds.filter((id) => id !== selected.id)] : emptyIds).slice(0, images.length)
+      const targets = (selected && !media[selected.id] ? [selected.id, ...emptyIds.filter((id) => id !== selected.id)] : emptyIds).slice(0, supported.length)
       const added: ScreenSettings[] = []
       // New screens copy the device of the selected one, so a row of phones stays a row of phones.
       const deviceId = (selected ?? screens[screens.length - 1]).deviceId
-      while (targets.length < images.length && screens.length + added.length < MAX_SCREENS) {
+      while (targets.length < supported.length && screens.length + added.length < MAX_SCREENS) {
         const screen = newScreen(deviceId)
         added.push(screen)
         targets.push(screen.id)
       }
-      const refused = images.length - targets.length
+      const refused = supported.length - targets.length
       setState(
         {
           screens: [...screens, ...added],
           selection: targets[0] ? { kind: 'screen', id: targets[0] } : selection,
-          notice: refused ? `Up to ${MAX_SCREENS} screens fit on one canvas; ${refused} image${refused > 1 ? 's were' : ' was'} not added.` : '',
+          notice: refused ? `Up to ${MAX_SCREENS} screens fit on one canvas; ${refused} file${refused > 1 ? 's were' : ' was'} not added.` : '',
         },
         { record: true },
       )
-      targets.forEach((id, i) => loadMedia(id, images[i]))
+      targets.forEach((id, i) => loadMedia(id, supported[i]))
       return refused
     },
     replaceScreenMedia: (id, file) => {
-      if (file.type.startsWith('image/')) loadMedia(id, file)
+      if (isSupportedScreenFile(file)) loadMedia(id, file)
     },
     removeScreen: (id) => {
       const { screens, media, selection } = get()
@@ -521,9 +607,14 @@ export async function toRecord(id: string, name: string): Promise<ProjectRecord>
     updatedAt: Date.now(),
     settings: pickSettings(st),
     screens: await Promise.all(
-      st.screens.map(async ({ id }) => {
+      st.screens.map(async ({ id }): Promise<SavedScreenRecord> => {
         const m = st.media[id]
-        return m ? { id, media: await blobOf(m.url), mediaSize: m.size } : { id }
+        if (!m) return { id }
+        const entry: SavedScreenRecord = { id, media: await blobOf(m.url), mediaSize: m.size }
+        if (m.kind === 'video' && typeof m.duration === 'number' && Number.isFinite(m.duration) && m.duration > 0) {
+          entry.mediaDuration = m.duration
+        }
+        return entry
       }),
     ),
     backgroundImage: bg.kind === 'image' && bg.url.startsWith('blob:') ? await blobOf(bg.url) : undefined,

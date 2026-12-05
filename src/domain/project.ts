@@ -283,12 +283,20 @@ export function applyTemplate(template: Template, current: ScreenSettings[] = []
 
 export type MediaSize = { width: number; height: number }
 
+export type SavedScreenRecord = {
+  id: string
+  media?: Blob
+  mediaSize?: MediaSize
+  /** Video duration in seconds when `media` is a video blob. */
+  mediaDuration?: number
+}
+
 export type ProjectRecord = {
   id: string
   name: string
   updatedAt: number
   settings: Settings
-  screens?: { id: string; media?: Blob; mediaSize?: MediaSize }[]
+  screens?: SavedScreenRecord[]
   /** Single media of projects saved before multi-screen; read only. */
   media?: Blob
   mediaSize?: MediaSize
@@ -299,11 +307,22 @@ export type ProjectRecord = {
   thumbnail?: Blob
 }
 
+export type SavedScreenMedia = { blob: Blob; size: MediaSize; duration?: number }
+
 /** The saved media of each screen, by screen id; legacy records hold one media for the first screen. */
-export function savedMedia(record: ProjectRecord, screens: ScreenSettings[]): Record<string, { blob: Blob; size: MediaSize }> {
-  const saved = record.screens ?? [{ id: screens[0].id, media: record.media, mediaSize: record.mediaSize }]
+export function savedMedia(record: ProjectRecord, screens: ScreenSettings[]): Record<string, SavedScreenMedia> {
+  const saved: SavedScreenRecord[] = record.screens ?? [
+    { id: screens[0].id, media: record.media, mediaSize: record.mediaSize },
+  ]
   return Object.fromEntries(
-    saved.flatMap((s) => (s.media && s.mediaSize ? [[s.id, { blob: s.media, size: s.mediaSize }]] : [])),
+    saved.flatMap((s) => {
+      if (!s.media || !s.mediaSize) return []
+      const entry: SavedScreenMedia = { blob: s.media, size: s.mediaSize }
+      if (typeof s.mediaDuration === 'number' && Number.isFinite(s.mediaDuration) && s.mediaDuration > 0) {
+        entry.duration = s.mediaDuration
+      }
+      return [[s.id, entry]]
+    }),
   )
 }
 

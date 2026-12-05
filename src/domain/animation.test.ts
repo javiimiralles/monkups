@@ -3,7 +3,10 @@ import {
   ANIMATION_PRESETS,
   CAMERA_ANIMATION_IDENTITY,
   IDENTITY,
+  MAX_VIDEO_DURATION,
+  MIN_VIDEO_DURATION,
   cameraAnimationAt,
+  effectiveDuration,
   frameTimes,
   poseAt,
   poseCss,
@@ -57,6 +60,22 @@ describe('poseCss', () => {
 describe('frameTimes', () => {
   it('samples the whole animation including both ends', () => {
     expect(frameTimes(1, 5)).toEqual([0, 0.25, 0.5, 0.75, 1])
+  })
+})
+
+describe('effectiveDuration', () => {
+  it('keeps animation.duration when an animation preset is active', () => {
+    const anim = { preset: 'zoom-in' as const, duration: 6, focus: { x: 50, y: 50 } }
+    expect(effectiveDuration(anim, [12, 8])).toBe(6)
+  })
+
+  it('uses the longest valid video duration clamped to [1, 30]s when preset is none', () => {
+    const anim = { preset: 'none' as const, duration: 4, focus: { x: 50, y: 50 } }
+    expect(effectiveDuration(anim, [3.2, 7.84])).toBe(7.8)
+    expect(effectiveDuration(anim, [0.4])).toBe(MIN_VIDEO_DURATION)
+    expect(effectiveDuration(anim, [45])).toBe(MAX_VIDEO_DURATION)
+    expect(effectiveDuration(anim, [Number.NaN, Number.POSITIVE_INFINITY, 0, -2])).toBe(4)
+    expect(effectiveDuration(anim, [])).toBe(4)
   })
 })
 

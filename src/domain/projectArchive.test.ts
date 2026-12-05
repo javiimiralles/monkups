@@ -185,5 +185,45 @@ describe('serializeProjectArchive and parseProjectArchive', () => {
         JSON.stringify({ ...validBase, project: { name: 'X', settings: {}, overlayImages: 'nope' } }),
       ),
     ).rejects.toThrow(/overlayImages/i)
+    await expect(
+      parseProjectArchive(
+        JSON.stringify({
+          ...validBase,
+          project: { name: 'X', settings: {}, screens: [{ id: 's1', mediaDuration: -3 }] },
+        }),
+      ),
+    ).rejects.toThrow(/mediaDuration/i)
+  })
+
+  it('round-trips video screen blobs with their MIME type and mediaDuration', async () => {
+    const videoBytes = new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112])
+    const original: ProjectRecord = {
+      id: 'vid-proj',
+      name: 'Demo Reel',
+      updatedAt: 1_730_000_000_000,
+      settings: {
+        ...DEFAULT_SETTINGS,
+        screens: [newScreen('iphone-17-pro', 'vid-1')],
+      },
+      screens: [
+        {
+          id: 'vid-1',
+          media: new Blob([videoBytes], { type: 'video/mp4' }),
+          mediaSize: { width: 1080, height: 1920 },
+          mediaDuration: 8.4,
+        },
+      ],
+    }
+
+    const json = await serializeProjectArchive(original)
+    const raw = JSON.parse(json)
+    expect(raw.project.screens[0].media).toMatch(/^data:video\/mp4;base64,/)
+    expect(raw.project.screens[0].mediaDuration).toBe(8.4)
+
+    const restored = await parseProjectArchive(json)
+    expect(restored.screens![0].media?.type).toBe('video/mp4')
+    expect(restored.screens![0].mediaDuration).toBe(8.4)
+    expect(restored.screens![0].mediaSize).toEqual({ width: 1080, height: 1920 })
+    expect(await bytesOf(restored.screens![0].media)).toEqual(Array.from(videoBytes))
   })
 })

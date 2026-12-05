@@ -4,6 +4,7 @@ import {
   BufferAttribute,
   Color,
   Group,
+  LinearFilter,
   Mesh,
   MeshBasicMaterial,
   MeshDepthMaterial,
@@ -54,12 +55,14 @@ export interface RenderOptions {
   /** Resting pose used to keep framing center & scale stable during 3D camera animations. */
   stableBounds?: FramingOptions['stableBounds']
   /**
-   * Decoded screenshot. Not a 2D canvas: GPU-accelerated canvases above ~2048 px upload as black
-   * in Chrome/ANGLE (measured in the T1 spike), while images and blob-decoded ImageBitmaps work.
+   * Decoded screenshot or video element. Not a 2D canvas: GPU-accelerated canvases above ~2048 px upload
+   * as black in Chrome/ANGLE (measured in the T1 spike), while images, videos, and blob-decoded ImageBitmaps work.
    */
-  screen: HTMLImageElement | ImageBitmap | null
-  /** Decoded screenshot framing (fit, focal offset, zoom). */
+  screen: HTMLImageElement | HTMLVideoElement | ImageBitmap | null
+  /** Decoded screenshot or video framing (fit, focal offset, zoom). */
   framing?: ScreenFraming
+  /** Forces re-uploading the screen texture when its pixels changed in place (such as a video frame). */
+  forceTextureUpdate?: boolean
   /** CSS pixel size of the canvas; the caller sizes the canvas element itself. */
   width: number
   height: number
@@ -237,6 +240,9 @@ export function createDeviceRenderer(
       const d = device(opts.model)
       for (const [model, other] of Object.entries(devices)) other!.mesh.group.visible = model === opts.model
 
+      const isVideo = typeof HTMLVideoElement !== 'undefined' && opts.screen instanceof HTMLVideoElement
+      const videoReady = !isVideo || (opts.screen as HTMLVideoElement).readyState >= 2
+
       if (d.source !== opts.screen) {
         d.tex?.dispose()
         d.source = opts.screen
@@ -244,12 +250,22 @@ export function createDeviceRenderer(
         if (d.tex) {
           d.tex.colorSpace = SRGBColorSpace
           d.tex.flipY = false
-          d.tex.anisotropy = 8
-          d.tex.needsUpdate = true
+          if (isVideo) {
+            // Skip mipmap generation for live video frames to keep per-frame uploads fast and WebGL-safe.
+            d.tex.generateMipmaps = false
+            d.tex.minFilter = LinearFilter
+            d.tex.magFilter = LinearFilter
+          } else {
+            d.tex.anisotropy = 8
+          }
+          d.tex.needsUpdate = videoReady
         }
         d.mesh.setScreen(d.tex, opts.framing)
       } else if (d.tex) {
         d.mesh.setScreen(d.tex, opts.framing)
+        if ((isVideo || opts.forceTextureUpdate) && videoReady) {
+          d.tex.needsUpdate = true
+        }
       }
 
       const lidAngle = opts.model === 'laptop' ? clampLidAngle(opts.lidAngle ?? DEFAULT_LID_ANGLE) : DEFAULT_LID_ANGLE
