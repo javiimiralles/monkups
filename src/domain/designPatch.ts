@@ -25,15 +25,19 @@ const screen = z.strictObject({
   browserTitle: z.string().max(80).optional().describe('Tab title shown in Chrome browser frames'),
 })
 
-const textStyle = {
+const overlayPlacement = {
   /** Existing overlay to update; omit to add a new one. */
   id: z.string().optional().describe('Id of an existing overlay to update; omit to add a new one'),
-  text: z.string().max(200).optional(),
   x: percent.optional().describe('Left edge, % of stage width'),
   y: percent.optional().describe('Top edge, % of stage height'),
   width: z.number().min(1).max(100).optional().describe('% of stage width'),
   rotation: z.number().min(-180).max(180).optional(),
   opacity: percent.optional(),
+}
+
+const textStyle = {
+  ...overlayPlacement,
+  text: z.string().max(200).optional(),
   font: ids(FONTS).optional(),
   size: z.number().min(0.5).max(20).optional().describe('Font size, % of stage width'),
   weight: z.number().int().min(100).max(900).optional(),
@@ -55,6 +59,35 @@ const overlay = z.discriminatedUnion('kind', [
     padX: z.number().min(0).max(6).optional().describe('In em'),
     padY: z.number().min(0).max(6).optional().describe('In em'),
     border: z.number().min(0).max(1).optional().describe('In em'),
+  }),
+  z.strictObject({
+    kind: z.literal('redact'),
+    ...overlayPlacement,
+    height: z.number().min(1).max(100).optional().describe('% of stage height'),
+    mode: z.enum(['blur', 'pixelate', 'solid']).optional(),
+    intensity: z.number().min(1).max(30).optional().describe('Blur or mosaic strength'),
+    color: color.optional().describe('Solid fill or tint colour'),
+    radius: z.number().min(0).max(120).optional().describe('Corner radius in stage pixels'),
+  }),
+  z.strictObject({
+    kind: z.literal('arrow'),
+    ...overlayPlacement,
+    height: z.number().min(1).max(100).optional().describe('% of stage height'),
+    color: color.optional(),
+    strokeWidth: z.number().min(1).max(12).optional(),
+    curve: z.number().min(-50).max(50).optional().describe('Quadratic curve bend (-50..50)'),
+    head: z.enum(['end', 'both', 'none']).optional(),
+  }),
+  z.strictObject({
+    kind: z.literal('callout'),
+    ...overlayPlacement,
+    height: z.number().min(1).max(100).optional().describe('% of stage height'),
+    shape: z.enum(['rect', 'ellipse']).optional(),
+    color: color.optional().describe('Stroke colour'),
+    strokeWidth: z.number().min(1).max(12).optional(),
+    fill: color.optional(),
+    fillOpacity: percent.optional(),
+    radius: z.number().min(0).max(120).optional().describe('Corner radius in stage pixels for rectangles'),
   }),
 ])
 
@@ -101,7 +134,7 @@ export const DesignPatchSchema = z.strictObject({
       return new Set(ids).size === ids.length
     }, 'Each overlay id may appear once')
     .optional()
-    .describe('All text and button overlays, bottom to top; listed ids are updated, missing ones removed. Logos are kept'),
+    .describe('All text, button, and annotation overlays, bottom to top; listed ids are updated, missing ones removed. Logos are kept'),
 })
 
 export type DesignPatch = z.infer<typeof DesignPatchSchema>

@@ -37,8 +37,64 @@ export type ButtonOverlay = Placed &
   TextStyle & { kind: 'button'; fill: string; radius: number; padX: number; padY: number; border: number }
 /** `src` is a blob URL while editing; saved projects keep the image as a blob next to the settings. */
 export type LogoOverlay = Placed & { kind: 'logo'; src: string; size: MediaSize }
-export type Overlay = TextOverlay | ButtonOverlay | LogoOverlay
+
+export type RedactMode = 'blur' | 'pixelate' | 'solid'
+/** Redacts sensitive areas over screenshots using blur, mosaic pixelation, or a solid block. */
+export type RedactOverlay = Placed & {
+  kind: 'redact'
+  /** Height in percent of the stage height. */
+  height: number
+  mode: RedactMode
+  /** Blur or mosaic strength (1..30). */
+  intensity: number
+  /** Solid fill color or subtle tint (#rrggbb). */
+  color: string
+  /** Corner radius in stage pixels. */
+  radius: number
+}
+
+export type ArrowHead = 'end' | 'both' | 'none'
+/** A straight or curved vector arrow annotation. */
+export type ArrowOverlay = Placed & {
+  kind: 'arrow'
+  /** Height in percent of the stage height. */
+  height: number
+  color: string
+  /** Stroke thickness (1..12, scaled to stage width). */
+  strokeWidth: number
+  /** Quadratic curve bend (-50..50). */
+  curve: number
+  head: ArrowHead
+}
+
+export type CalloutShape = 'rect' | 'ellipse'
+/** A highlight rectangle or ellipse callout box. */
+export type CalloutOverlay = Placed & {
+  kind: 'callout'
+  /** Height in percent of the stage height. */
+  height: number
+  shape: CalloutShape
+  /** Stroke color (#rrggbb). */
+  color: string
+  /** Stroke thickness (1..12, scaled to stage width). */
+  strokeWidth: number
+  /** Optional fill color (#rrggbb). */
+  fill: string
+  /** Fill opacity (0..100). */
+  fillOpacity: number
+  /** Corner radius in stage pixels for rectangle callouts. */
+  radius: number
+}
+
+export type TextLikeOverlay = TextOverlay | ButtonOverlay
+export type AnnotationOverlay = RedactOverlay | ArrowOverlay | CalloutOverlay
+export type Overlay = TextOverlay | ButtonOverlay | LogoOverlay | RedactOverlay | ArrowOverlay | CalloutOverlay
 export type OverlayKind = Overlay['kind']
+export type CreatableOverlayKind = Exclude<OverlayKind, 'logo'>
+
+export const isTextOverlay = (o: Overlay): o is TextLikeOverlay => o.kind === 'text' || o.kind === 'button'
+export const isAnnotationOverlay = (o: Overlay): o is AnnotationOverlay =>
+  o.kind === 'redact' || o.kind === 'arrow' || o.kind === 'callout'
 
 const placed = (x: number, y: number, width: number): Placed => ({
   id: crypto.randomUUID(),
@@ -62,10 +118,47 @@ const textStyle: TextStyle = {
   uppercase: false,
 }
 
-export function newOverlay(kind: 'text' | 'button'): TextOverlay | ButtonOverlay
+export function newOverlay(kind: 'text'): TextOverlay
+export function newOverlay(kind: 'button'): ButtonOverlay
+export function newOverlay(kind: 'redact'): RedactOverlay
+export function newOverlay(kind: 'arrow'): ArrowOverlay
+export function newOverlay(kind: 'callout'): CalloutOverlay
+export function newOverlay(kind: CreatableOverlayKind): Exclude<Overlay, LogoOverlay>
 export function newOverlay(kind: 'logo', image: { src: string; size: MediaSize }): LogoOverlay
 export function newOverlay(kind: OverlayKind, image?: { src: string; size: MediaSize }): Overlay {
   if (kind === 'logo') return { ...placed(6, 6, 14), kind, src: image!.src, size: image!.size }
+  if (kind === 'redact')
+    return {
+      ...placed(36, 44, 28),
+      kind,
+      height: 12,
+      mode: 'blur',
+      intensity: 14,
+      color: '#1b1d1f',
+      radius: 10,
+    }
+  if (kind === 'arrow')
+    return {
+      ...placed(38, 41, 24),
+      kind,
+      height: 18,
+      color: '#ef4444',
+      strokeWidth: 4,
+      curve: -20,
+      head: 'end',
+    }
+  if (kind === 'callout')
+    return {
+      ...placed(35, 39, 30),
+      kind,
+      height: 22,
+      shape: 'rect',
+      color: '#ef4444',
+      strokeWidth: 4,
+      fill: '#ef4444',
+      fillOpacity: 12,
+      radius: 14,
+    }
   if (kind === 'button')
     return {
       ...placed(8, 62, 40),
@@ -87,14 +180,107 @@ export function newOverlay(kind: OverlayKind, image?: { src: string; size: Media
   return { ...placed(8, 24, 50), ...textStyle, kind }
 }
 
-/** Stage pixels of an overlay. Text and buttons get their height from their content; a logo from its image. */
+/** Stage pixels of an overlay. Text and buttons take height from content; logos from aspect; annotations from percent height. */
 export function overlayPx(o: Overlay, stage: { width: number; height: number }) {
   const width = (o.width / 100) * stage.width
+  const height =
+    o.kind === 'logo'
+      ? (width * o.size.height) / o.size.width
+      : isAnnotationOverlay(o)
+        ? (o.height / 100) * stage.height
+        : undefined
   return {
     left: (o.x / 100) * stage.width,
     top: (o.y / 100) * stage.height,
     width,
-    height: o.kind === 'logo' ? (width * o.size.height) / o.size.width : undefined,
-    fontSize: o.kind === 'logo' ? undefined : (o.size / 100) * stage.width,
+    height,
+    fontSize: isTextOverlay(o) ? (o.size / 100) * stage.width : undefined,
+  }
+}
+
+const parseHex = (hex: string): [number, number, number] => {
+  const clean = hex.trim().replace(/^#/, '')
+  if (/^[0-9a-fA-F]{6}$/.test(clean)) {
+    return [parseInt(clean.slice(0, 2), 16), parseInt(clean.slice(2, 4), 16), parseInt(clean.slice(4, 6), 16)]
+  }
+  if (/^[0-9a-fA-F]{3}$/.test(clean)) {
+    return [
+      parseInt(clean[0] + clean[0], 16),
+      parseInt(clean[1] + clean[1], 16),
+      parseInt(clean[2] + clean[2], 16),
+    ]
+  }
+  return [27, 29, 31]
+}
+
+export function hexToRgba(hex: string, alpha: number): string {
+  const [r, g, b] = parseHex(hex)
+  const a = Math.round(Math.max(0, Math.min(1, alpha)) * 1000) / 1000
+  return `rgba(${r}, ${g}, ${b}, ${a})`
+}
+
+export function mixHex(hexA: string, hexB: string, weightB: number): string {
+  const t = Math.max(0, Math.min(1, weightB))
+  const [r1, g1, b1] = parseHex(hexA)
+  const [r2, g2, b2] = parseHex(hexB)
+  const r = Math.round(r1 + (r2 - r1) * t)
+  const g = Math.round(g1 + (g2 - g1) * t)
+  const b = Math.round(b1 + (b2 - b1) * t)
+  return `rgb(${r}, ${g}, ${b})`
+}
+
+/** Scales logical stroke width (1..12) against stage width so annotations look consistent across export scales. */
+export function strokeWidthPx(strokeWidth: number, stageWidth: number): number {
+  return Math.max(1, Math.round(strokeWidth * (stageWidth / 600) * 10) / 10)
+}
+
+/** Scales redaction blur intensity (1..30) against stage width. */
+export function redactBlurPx(intensity: number, stageWidth: number): number {
+  return Math.max(2, Math.round(intensity * (stageWidth / 800) * 10) / 10)
+}
+
+/** Scales redaction mosaic cell size against stage width from intensity (1..30). */
+export function redactPixelCellPx(intensity: number, stageWidth: number): number {
+  return Math.max(6, Math.round((4 + intensity * 0.9) * (stageWidth / 800)))
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100
+
+function chevronPath(tipX: number, tipY: number, fromX: number, fromY: number, len: number): string {
+  const angle = Math.atan2(tipY - fromY, tipX - fromX)
+  const spread = (32 * Math.PI) / 180
+  const lx = round2(tipX - len * Math.cos(angle - spread))
+  const ly = round2(tipY - len * Math.sin(angle - spread))
+  const rx = round2(tipX - len * Math.cos(angle + spread))
+  const ry = round2(tipY - len * Math.sin(angle + spread))
+  return `M ${lx} ${ly} L ${round2(tipX)} ${round2(tipY)} L ${rx} ${ry}`
+}
+
+/** Computes responsive SVG shaft and arrowhead paths guaranteed to stay inside (0, 0, width, height). */
+export function arrowGeometry(
+  width: number,
+  height: number,
+  strokePx: number,
+  curve: number,
+  head: ArrowHead,
+): { shaft: string; endHead: string | null; startHead: string | null } {
+  const w = Math.max(4, width)
+  const h = Math.max(4, height)
+  const headLen = Math.min(Math.max(strokePx * 2.8, 12), Math.min(w, h) * 0.38)
+  const padX = Math.min(w * 0.2, Math.max(strokePx * 1.1, 8))
+  const padY = Math.min(h * 0.25, Math.max(strokePx * 1.1, headLen * 0.55))
+
+  const x1 = padX
+  const y1 = h / 2
+  const x2 = w - padX
+  const y2 = h / 2
+  const cx = w / 2
+  const clampedCurve = Math.max(-50, Math.min(50, curve))
+  const cy = h / 2 + (clampedCurve / 50) * (h - 2 * padY)
+
+  return {
+    shaft: `M ${round2(x1)} ${round2(y1)} Q ${round2(cx)} ${round2(cy)} ${round2(x2)} ${round2(y2)}`,
+    endHead: head === 'end' || head === 'both' ? chevronPath(x2, y2, cx, cy, headLen) : null,
+    startHead: head === 'both' ? chevronPath(x1, y1, cx, cy, headLen) : null,
   }
 }

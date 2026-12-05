@@ -40,6 +40,28 @@ describe('DesignPatchSchema', () => {
       }).success,
     ).toBe(false)
   })
+
+  it('validates redact, arrow, and callout annotation schemas and bounds', () => {
+    expect(
+      DesignPatchSchema.safeParse({
+        overlays: [
+          { kind: 'redact', mode: 'pixelate', intensity: 18, color: '#111111', radius: 12, height: 15 },
+          { kind: 'arrow', color: '#ef4444', strokeWidth: 5, curve: -25, head: 'both', height: 20 },
+          { kind: 'callout', shape: 'ellipse', color: '#22c55e', strokeWidth: 3, fill: '#22c55e', fillOpacity: 20, radius: 8, height: 30 },
+        ],
+      }).success,
+    ).toBe(true)
+
+    expect(DesignPatchSchema.safeParse({ overlays: [{ kind: 'redact', intensity: 0 }] }).success).toBe(false)
+    expect(DesignPatchSchema.safeParse({ overlays: [{ kind: 'redact', intensity: 31 }] }).success).toBe(false)
+    expect(DesignPatchSchema.safeParse({ overlays: [{ kind: 'redact', mode: 'mosaic' }] }).success).toBe(false)
+    expect(DesignPatchSchema.safeParse({ overlays: [{ kind: 'arrow', strokeWidth: 13 }] }).success).toBe(false)
+    expect(DesignPatchSchema.safeParse({ overlays: [{ kind: 'arrow', curve: 51 }] }).success).toBe(false)
+    expect(DesignPatchSchema.safeParse({ overlays: [{ kind: 'arrow', head: 'start' }] }).success).toBe(false)
+    expect(DesignPatchSchema.safeParse({ overlays: [{ kind: 'callout', shape: 'circle' }] }).success).toBe(false)
+    expect(DesignPatchSchema.safeParse({ overlays: [{ kind: 'callout', fillOpacity: 101 }] }).success).toBe(false)
+    expect(DesignPatchSchema.safeParse({ overlays: [{ kind: 'callout', color: 'red' }] }).success).toBe(false)
+  })
 })
 
 describe('applyDesignPatch', () => {
@@ -101,6 +123,35 @@ describe('applyDesignPatch', () => {
     expect(kept.screens[0]).toMatchObject({ browserUrl: 'https://monkups.app', browserTitle: 'Monkups' })
     expect(kept.screens[1].browserUrl).toBe('')
   })
+
+  it('adds and updates redact, arrow, and callout annotations while preserving user logos', () => {
+    const added = applyDesignPatch(
+      design,
+      parse({
+        overlays: [
+          { kind: 'redact', x: 12, y: 22, width: 30, height: 10, mode: 'solid', color: '#000000' },
+          { kind: 'arrow', x: 40, y: 30, width: 20, height: 15, curve: 15, head: 'both' },
+          { kind: 'callout', x: 50, y: 50, width: 25, height: 25, shape: 'ellipse', fillOpacity: 25 },
+        ],
+      }),
+    )
+
+    expect(added.overlays[0]).toBe(logo)
+    expect(added.overlays[1]).toMatchObject({ kind: 'redact', x: 12, y: 22, mode: 'solid', color: '#000000', height: 10 })
+    expect(added.overlays[2]).toMatchObject({ kind: 'arrow', curve: 15, head: 'both', strokeWidth: 4 })
+    expect(added.overlays[3]).toMatchObject({ kind: 'callout', shape: 'ellipse', fillOpacity: 25 })
+
+    const redactId = added.overlays[1].id
+    const updated = applyDesignPatch(
+      added,
+      parse({
+        overlays: [{ kind: 'redact', id: redactId, mode: 'blur', intensity: 20 }],
+      }),
+    )
+    expect(updated.overlays).toHaveLength(2)
+    expect(updated.overlays[0]).toBe(logo)
+    expect(updated.overlays[1]).toMatchObject({ id: redactId, x: 12, y: 22, mode: 'blur', intensity: 20, color: '#000000' })
+  })
 })
 
 describe('describeDesign', () => {
@@ -120,5 +171,21 @@ describe('describeDesign', () => {
     )
     const out = describeDesign(withBrowser, {})
     expect(out.screens[0]).toMatchObject({ browserUrl: 'https://monkups.app', browserTitle: 'Docs' })
+  })
+
+  it('describes annotation overlays cleanly without blob URLs', () => {
+    const withAnnotations = applyDesignPatch(
+      design,
+      parse({
+        overlays: [
+          { kind: 'redact', mode: 'pixelate', intensity: 16 },
+          { kind: 'arrow', head: 'end', curve: -10 },
+          { kind: 'callout', shape: 'rect', fillOpacity: 15 },
+        ],
+      }),
+    )
+    const out = describeDesign(withAnnotations, {})
+    expect(out.overlays.map((o) => o.kind)).toEqual(['logo', 'redact', 'arrow', 'callout'])
+    expect(JSON.stringify(out)).not.toContain('blob:')
   })
 })

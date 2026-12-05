@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { FONTS, newOverlay, overlayPx } from './overlays'
+import {
+  FONTS,
+  arrowGeometry,
+  hexToRgba,
+  isAnnotationOverlay,
+  isTextOverlay,
+  mixHex,
+  newOverlay,
+  overlayPx,
+  redactBlurPx,
+  redactPixelCellPx,
+  strokeWidthPx,
+} from './overlays'
 import { DEFAULT_SETTINGS, TEMPLATES, applyTemplate, restoreSettings } from './project'
 
 describe('newOverlay', () => {
@@ -14,6 +26,64 @@ describe('newOverlay', () => {
     expect(logo).toMatchObject({ kind: 'logo', src: 'blob:x', size: { width: 200, height: 100 } })
     expect(new Set([text.id, button.id, logo.id]).size).toBe(3)
     for (const o of [text, button]) expect(FONTS.map((f) => f.id)).toContain(o.font)
+  })
+
+  it('gives redact, arrow, and callout annotations centered, visible defaults with fresh ids', () => {
+    const redact = newOverlay('redact')
+    const arrow = newOverlay('arrow')
+    const callout = newOverlay('callout')
+
+    expect(redact).toMatchObject({
+      kind: 'redact',
+      mode: 'blur',
+      rotation: 0,
+      opacity: 100,
+    })
+    expect(redact.height).toBeGreaterThan(0)
+    expect(redact.intensity).toBeGreaterThanOrEqual(1)
+    expect(redact.intensity).toBeLessThanOrEqual(30)
+    expect(redact.color).toMatch(/^#[0-9a-f]{6}$/i)
+
+    expect(arrow).toMatchObject({
+      kind: 'arrow',
+      head: 'end',
+      rotation: 0,
+      opacity: 100,
+    })
+    expect(arrow.height).toBeGreaterThan(0)
+    expect(arrow.strokeWidth).toBeGreaterThanOrEqual(1)
+    expect(arrow.strokeWidth).toBeLessThanOrEqual(12)
+    expect(arrow.curve).toBeGreaterThanOrEqual(-50)
+    expect(arrow.curve).toBeLessThanOrEqual(50)
+
+    expect(callout).toMatchObject({
+      kind: 'callout',
+      shape: 'rect',
+      rotation: 0,
+      opacity: 100,
+    })
+    expect(callout.height).toBeGreaterThan(0)
+    expect(callout.strokeWidth).toBeGreaterThanOrEqual(1)
+    expect(callout.fillOpacity).toBeGreaterThanOrEqual(0)
+    expect(callout.fillOpacity).toBeLessThanOrEqual(100)
+
+    expect(new Set([redact.id, arrow.id, callout.id]).size).toBe(3)
+  })
+})
+
+describe('overlay type guards', () => {
+  it('distinguishes text overlays, annotations, and logos', () => {
+    const text = newOverlay('text')
+    const button = newOverlay('button')
+    const logo = newOverlay('logo', { src: 'blob:x', size: { width: 100, height: 100 } })
+    const redact = newOverlay('redact')
+    const arrow = newOverlay('arrow')
+    const callout = newOverlay('callout')
+
+    expect([text, button].every(isTextOverlay)).toBe(true)
+    expect([logo, redact, arrow, callout].some(isTextOverlay)).toBe(false)
+    expect([redact, arrow, callout].every(isAnnotationOverlay)).toBe(true)
+    expect([text, button, logo].some(isAnnotationOverlay)).toBe(false)
   })
 })
 
@@ -38,6 +108,71 @@ describe('overlayPx', () => {
     const logo = { ...newOverlay('logo', { src: 'blob:x', size: { width: 400, height: 100 } }), width: 20 }
     expect(overlayPx(logo, { width: 1000, height: 1000 })).toMatchObject({ width: 200, height: 50 })
   })
+
+  it('returns explicit percent height and undefined fontSize for redact, arrow, and callout annotations', () => {
+    const redact = { ...newOverlay('redact'), x: 10, y: 25, width: 30, height: 15 }
+    const arrow = { ...newOverlay('arrow'), x: 20, y: 30, width: 25, height: 20 }
+    const callout = { ...newOverlay('callout'), x: 5, y: 10, width: 40, height: 50 }
+
+    expect(overlayPx(redact, { width: 1600, height: 1000 })).toEqual({
+      left: 160,
+      top: 250,
+      width: 480,
+      height: 150,
+      fontSize: undefined,
+    })
+    expect(overlayPx(arrow, { width: 1200, height: 900 })).toEqual({
+      left: 240,
+      top: 270,
+      width: 300,
+      height: 180,
+      fontSize: undefined,
+    })
+    expect(overlayPx(callout, { width: 1000, height: 2000 })).toEqual({
+      left: 50,
+      top: 200,
+      width: 400,
+      height: 1000,
+      fontSize: undefined,
+    })
+  })
+})
+
+describe('annotation rendering helpers', () => {
+  it('converts hex colors to rgba and mixes colors deterministically', () => {
+    expect(hexToRgba('#ef4444', 0.25)).toBe('rgba(239, 68, 68, 0.25)')
+    expect(hexToRgba('#fff', 1.5)).toBe('rgba(255, 255, 255, 1)')
+    expect(hexToRgba('invalid', 0.5)).toBe('rgba(27, 29, 31, 0.5)')
+    expect(mixHex('#000000', '#ffffff', 0.5)).toBe('rgb(128, 128, 128)')
+  })
+
+  it('scales stroke, blur, and pixel cell sizes proportionally to stage width', () => {
+    expect(strokeWidthPx(4, 1200)).toBe(8)
+    expect(strokeWidthPx(4, 2400)).toBe(16)
+    expect(redactBlurPx(10, 1600)).toBe(20)
+    expect(redactPixelCellPx(10, 1600)).toBeGreaterThan(redactPixelCellPx(2, 1600))
+  })
+
+  it('builds valid quadratic arrow paths and arrowheads for every head mode', () => {
+    const end = arrowGeometry(300, 180, 10, -25, 'end')
+    expect(end.shaft).toMatch(/^M .+ Q .+/)
+    expect(end.endHead).toMatch(/^M .+ L .+ L .+/)
+    expect(end.startHead).toBeNull()
+
+    const both = arrowGeometry(300, 180, 10, 0, 'both')
+    expect(both.endHead).toMatch(/^M .+ L .+ L .+/)
+    expect(both.startHead).toMatch(/^M .+ L .+ L .+/)
+
+    const none = arrowGeometry(300, 180, 10, 35, 'none')
+    expect(none.endHead).toBeNull()
+    expect(none.startHead).toBeNull()
+
+    // Tiny dimensions never produce NaN.
+    const tiny = arrowGeometry(1, 1, 20, 50, 'both')
+    expect(tiny.shaft).not.toContain('NaN')
+    expect(tiny.endHead).not.toContain('NaN')
+    expect(tiny.startHead).not.toContain('NaN')
+  })
 })
 
 describe('CTA templates', () => {
@@ -48,7 +183,7 @@ describe('CTA templates', () => {
     for (const t of ctas) {
       const settings = applyTemplate(t)
       expect(settings.overlays.map((o) => o.kind)).toEqual(['text', 'button'])
-      expect(settings.overlays.map((o) => (o.kind === 'logo' ? '' : o.text))).toEqual(['Your headline', 'Download app'])
+      expect(settings.overlays.map((o) => (isTextOverlay(o) ? o.text : ''))).toEqual(['Your headline', 'Download app'])
       expect(settings.screens).toHaveLength(1)
       expect(settings.screens[0].deviceId).toMatch(/^iphone/)
     }
@@ -77,8 +212,8 @@ describe('overlays in settings', () => {
     expect(restoreSettings(phase6).overlays).toEqual([])
   })
 
-  it('keeps saved overlays', () => {
-    const overlays = [newOverlay('text')]
+  it('keeps saved overlays including annotations', () => {
+    const overlays = [newOverlay('text'), newOverlay('redact'), newOverlay('arrow'), newOverlay('callout')]
     expect(restoreSettings({ overlays }).overlays).toEqual(overlays)
   })
 

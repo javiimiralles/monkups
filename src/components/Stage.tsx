@@ -11,7 +11,23 @@ import { deviceAspect, getDevice } from '../domain/devices'
 import { PADDING, layoutScreens, placeScreen, type Rect } from '../domain/layout'
 import { backgroundCss, frameSize, sceneLayer, shadowCss } from '../domain/scene'
 import { IDENTITY, ZOOM_PRESETS, poseAt, poseCss } from '../domain/animation'
-import { fontFamily, overlayPx, type Overlay } from '../domain/overlays'
+import {
+  arrowGeometry,
+  fontFamily,
+  hexToRgba,
+  isAnnotationOverlay,
+  isTextOverlay,
+  mixHex,
+  overlayPx,
+  redactBlurPx,
+  redactPixelCellPx,
+  strokeWidthPx,
+  type ArrowOverlay,
+  type CalloutOverlay,
+  type Overlay,
+  type RedactOverlay,
+  type TextLikeOverlay,
+} from '../domain/overlays'
 import { rotationCss, stylePad } from '../domain/styles'
 import { MAX_SCREENS, selectedScreenId, useEditor } from '../state/editorStore'
 import { Device3D } from './Device3D'
@@ -297,24 +313,40 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
               ...overlays.flatMap((o): SelectionItem[] => {
                 const box = boxes[o.id]
                 if (!box || editing === o.id) return []
+                const textOverlay = isTextOverlay(o)
+                const annotation = isAnnotationOverlay(o)
                 return [
                   {
                     id: o.id,
-                    label: o.kind === 'logo' ? 'Logo' : o.text || 'Empty text',
+                    label: overlayLabel(o),
                     rect: box,
                     rotation: o.rotation,
-                    placeholder: o.kind !== 'logo' && !o.text ? 'Type something' : undefined,
+                    placeholder: textOverlay && !o.text ? 'Type something' : undefined,
+                    freeResize: annotation,
                     selected: selection?.id === o.id,
                     onSelect: () => set({ selection: { kind: 'overlay', id: o.id } }),
                     onMove: (ddx, ddy) => setOverlay(o.id, { x: o.x + (ddx / width) * 100, y: o.y + (ddy / height) * 100 }),
-                    onResize: (dw, proportional) => {
-                      const factor = Math.max(0.1, (box.width + dw) / box.width)
+                    onResize: (dw, dh, proportional) => {
+                      if (annotation) {
+                        if (proportional) {
+                          const factor = Math.max(0.1, (box.width + dw) / Math.max(1, box.width))
+                          return setOverlay(o.id, {
+                            width: clampPercent(o.width * factor),
+                            height: clampPercent(o.height * factor),
+                          })
+                        }
+                        return setOverlay(o.id, {
+                          width: clampPercent(o.width + (dw / width) * 100),
+                          height: clampPercent(o.height + (dh / height) * 100),
+                        })
+                      }
+                      const factor = Math.max(0.1, (box.width + dw) / Math.max(1, box.width))
                       // A button is sized by its text; Shift scales a text block's type with its width.
                       if (o.kind === 'button') return setOverlay(o.id, { size: Math.max(0.5, o.size * factor) })
                       const next = Math.max(2, o.width * factor)
                       setOverlay(o.id, o.kind === 'text' && proportional ? { width: next, size: o.size * factor } : { width: next })
                     },
-                    onEdit: o.kind === 'logo' ? undefined : () => startEditing(o.id),
+                    onEdit: textOverlay ? () => startEditing(o.id) : undefined,
                   },
                 ]
               }),
@@ -334,6 +366,16 @@ function bounds(rects: Rect[]): Rect {
   return { x, y, width: right - x, height: bottom - y }
 }
 
+const clampPercent = (n: number) => Math.round(Math.max(2, Math.min(100, n)) * 10) / 10
+
+function overlayLabel(o: Overlay): string {
+  if (o.kind === 'logo') return 'Logo'
+  if (o.kind === 'redact') return 'Redact'
+  if (o.kind === 'arrow') return 'Arrow'
+  if (o.kind === 'callout') return 'Callout'
+  return o.text || 'Empty text'
+}
+
 /** Something on the stage that can be selected and dragged; rects are in stage pixels. */
 export type SelectionItem = {
   id: string
@@ -347,14 +389,14 @@ export type SelectionItem = {
   rotation?: number
   /** Editor-only hint drawn in the box, such as for an empty text. */
   placeholder?: string
-  /** Called once when the corner handle is released, with the width change in stage pixels. */
-  onResize?: (dw: number, proportional: boolean) => void
+  /** True when the corner handle resizes width and height independently unless Shift is held. */
+  freeResize?: boolean
+  /** Called once when the corner handle is released, with width and height deltas in stage pixels. */
+  onResize?: (dw: number, dh: number, proportional: boolean) => void
   onEdit?: () => void
 }
 
-type TextLike = Exclude<Overlay, { kind: 'logo' }>
-
-const textCss = (o: TextLike, fontSize: number | undefined): CSSProperties => ({
+const textCss = (o: TextLikeOverlay, fontSize: number | undefined): CSSProperties => ({
   fontFamily: fontFamily(o.font),
   fontSize,
   fontWeight: o.weight,
@@ -367,6 +409,227 @@ const textCss = (o: TextLike, fontSize: number | undefined): CSSProperties => ({
   whiteSpace: 'pre-wrap',
   overflowWrap: 'break-word',
 })
+
+// Deterministic 4x4 luminance weights for crisp, export-safe pixelate redaction tiles.
+const MOSAIC_CELLS: readonly { col: number; row: number; light: number; opacity: number }[] = [
+  { col: 0, row: 0, light: 0.72, opacity: 0.92 },
+  { col: 1, row: 0, light: 0.42, opacity: 0.88 },
+  { col: 2, row: 0, light: 0.84, opacity: 0.94 },
+  { col: 3, row: 0, light: 0.25, opacity: 0.9 },
+  { col: 0, row: 1, light: 0.34, opacity: 0.88 },
+  { col: 1, row: 1, light: 0.78, opacity: 0.95 },
+  { col: 2, row: 1, light: 0.18, opacity: 0.92 },
+  { col: 3, row: 1, light: 0.62, opacity: 0.88 },
+  { col: 0, row: 2, light: 0.86, opacity: 0.94 },
+  { col: 1, row: 2, light: 0.22, opacity: 0.9 },
+  { col: 2, row: 2, light: 0.56, opacity: 0.88 },
+  { col: 3, row: 2, light: 0.76, opacity: 0.94 },
+  { col: 0, row: 3, light: 0.48, opacity: 0.9 },
+  { col: 1, row: 3, light: 0.68, opacity: 0.92 },
+  { col: 2, row: 3, light: 0.3, opacity: 0.9 },
+  { col: 3, row: 3, light: 0.82, opacity: 0.95 },
+]
+
+function RedactView({
+  overlay: o,
+  stage,
+  base,
+  width,
+  height,
+}: {
+  overlay: RedactOverlay
+  stage: { width: number; height: number }
+  base: CSSProperties
+  width: number
+  height: number
+}) {
+  const blur = redactBlurPx(o.intensity, stage.width)
+  const common: CSSProperties = {
+    ...base,
+    width,
+    height,
+    borderRadius: o.radius,
+    overflow: 'hidden',
+  }
+
+  if (o.mode === 'solid') {
+    return <div data-overlay={o.id} style={{ ...common, backgroundColor: o.color }} />
+  }
+
+  if (o.mode === 'blur') {
+    const filter = `blur(${blur}px)`
+    return (
+      <div
+        data-overlay={o.id}
+        style={{
+          ...common,
+          backdropFilter: filter,
+          WebkitBackdropFilter: filter,
+          backgroundColor: hexToRgba(o.color, 0.16),
+          boxShadow: `inset 0 0 0 1px ${hexToRgba(o.color, 0.22)}`,
+        }}
+      />
+    )
+  }
+
+  const cell = redactPixelCellPx(o.intensity, stage.width)
+  const tile = cell * 4
+  const patternId = `redact-mosaic-${o.id}`
+  const backdrop = `blur(${Math.max(4, blur)}px)`
+
+  return (
+    <div
+      data-overlay={o.id}
+      style={{
+        ...common,
+        backdropFilter: backdrop,
+        WebkitBackdropFilter: backdrop,
+      }}
+    >
+      <svg
+        aria-hidden="true"
+        width="100%"
+        height="100%"
+        style={{ display: 'block', width: '100%', height: '100%' }}
+      >
+        <defs>
+          <pattern id={patternId} width={tile} height={tile} patternUnits="userSpaceOnUse">
+            {MOSAIC_CELLS.map((c) => (
+              <rect
+                key={`${c.col}-${c.row}`}
+                x={c.col * cell}
+                y={c.row * cell}
+                width={cell}
+                height={cell}
+                fill={mixHex(o.color, '#ffffff', c.light)}
+                fillOpacity={c.opacity}
+              />
+            ))}
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill={`url(#${patternId})`} />
+      </svg>
+    </div>
+  )
+}
+
+function ArrowView({
+  overlay: o,
+  stage,
+  base,
+  width,
+  height,
+}: {
+  overlay: ArrowOverlay
+  stage: { width: number; height: number }
+  base: CSSProperties
+  width: number
+  height: number
+}) {
+  const strokePx = strokeWidthPx(o.strokeWidth, stage.width)
+  const w = Math.max(4, width)
+  const h = Math.max(4, height)
+  const { shaft, endHead, startHead } = arrowGeometry(w, h, strokePx, o.curve, o.head)
+
+  return (
+    <div data-overlay={o.id} style={{ ...base, width, height }}>
+      <svg
+        aria-hidden="true"
+        width={w}
+        height={h}
+        viewBox={`0 0 ${w} ${h}`}
+        style={{ display: 'block', width: '100%', height: '100%', overflow: 'visible' }}
+      >
+        <path
+          d={shaft}
+          fill="none"
+          stroke={o.color}
+          strokeWidth={strokePx}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {endHead && (
+          <path
+            d={endHead}
+            fill="none"
+            stroke={o.color}
+            strokeWidth={strokePx}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        )}
+        {startHead && (
+          <path
+            d={startHead}
+            fill="none"
+            stroke={o.color}
+            strokeWidth={strokePx}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        )}
+      </svg>
+    </div>
+  )
+}
+
+function CalloutView({
+  overlay: o,
+  stage,
+  base,
+  width,
+  height,
+}: {
+  overlay: CalloutOverlay
+  stage: { width: number; height: number }
+  base: CSSProperties
+  width: number
+  height: number
+}) {
+  const strokePx = strokeWidthPx(o.strokeWidth, stage.width)
+  const w = Math.max(4, width)
+  const h = Math.max(4, height)
+  const fillCss = o.fillOpacity > 0 ? hexToRgba(o.fill, o.fillOpacity / 100) : 'none'
+  const innerW = Math.max(1, w - strokePx)
+  const innerH = Math.max(1, h - strokePx)
+  const rx = Math.min(o.radius, innerW / 2, innerH / 2)
+
+  return (
+    <div data-overlay={o.id} style={{ ...base, width, height }}>
+      <svg
+        aria-hidden="true"
+        width={w}
+        height={h}
+        viewBox={`0 0 ${w} ${h}`}
+        style={{ display: 'block', width: '100%', height: '100%' }}
+      >
+        {o.shape === 'ellipse' ? (
+          <ellipse
+            cx={w / 2}
+            cy={h / 2}
+            rx={innerW / 2}
+            ry={innerH / 2}
+            fill={fillCss}
+            stroke={o.color}
+            strokeWidth={strokePx}
+          />
+        ) : (
+          <rect
+            x={strokePx / 2}
+            y={strokePx / 2}
+            width={innerW}
+            height={innerH}
+            rx={rx}
+            ry={rx}
+            fill={fillCss}
+            stroke={o.color}
+            strokeWidth={strokePx}
+          />
+        )}
+      </svg>
+    </div>
+  )
+}
 
 /** One overlay inside the exported stage; while edited, its text becomes editable in place. */
 function OverlayView({
@@ -394,6 +657,15 @@ function OverlayView({
     const style = { ...base, width: px.width, height: px.height }
     // A logo whose image was lost keeps its place without a broken-image icon.
     return o.src ? <img data-overlay={o.id} src={o.src} alt="" style={style} /> : <div data-overlay={o.id} style={style} />
+  }
+  if (o.kind === 'redact') {
+    return <RedactView overlay={o} stage={stage} base={base} width={px.width} height={px.height!} />
+  }
+  if (o.kind === 'arrow') {
+    return <ArrowView overlay={o} stage={stage} base={base} width={px.width} height={px.height!} />
+  }
+  if (o.kind === 'callout') {
+    return <CalloutView overlay={o} stage={stage} base={base} width={px.width} height={px.height!} />
   }
   const box: CSSProperties =
     o.kind === 'text'
@@ -464,16 +736,26 @@ function SelectionLayer({ items, fit }: { items: SelectionItem[]; fit: number })
 function SelectionBox({ item, fit }: { item: SelectionItem; fit: number }) {
   const drag = useRef<{ x: number; y: number } | null>(null)
   const [offset, setOffset] = useState({ x: 0, y: 0 })
-  const resize = useRef<number | null>(null)
-  const [grow, setGrow] = useState(0)
+  const resize = useRef<{ x: number; y: number } | null>(null)
+  const [grow, setGrow] = useState({ x: 0, y: 0, shift: false })
   const { rect } = item
 
+  const toLocal = (dx: number, dy: number) => {
+    if (!item.rotation) return { x: dx, y: dy }
+    const rad = (item.rotation * Math.PI) / 180
+    const cos = Math.cos(rad)
+    const sin = Math.sin(rad)
+    return { x: dx * cos + dy * sin, y: -dx * sin + dy * cos }
+  }
+
   const endResize = (e: ReactPointerEvent) => {
-    if (resize.current === null) return
-    const dw = (e.clientX - resize.current) / fit
+    if (!resize.current) return
+    const local = toLocal(e.clientX - resize.current.x, e.clientY - resize.current.y)
+    const dw = local.x / fit
+    const dh = local.y / fit
     resize.current = null
-    setGrow(0)
-    if (dw) item.onResize?.(dw, e.shiftKey)
+    setGrow({ x: 0, y: 0, shift: false })
+    if (dw || dh) item.onResize?.(dw, dh, e.shiftKey)
   }
   const transform = [
     offset.x || offset.y ? `translate(${offset.x}px, ${offset.y}px)` : '',
@@ -489,6 +771,14 @@ function SelectionBox({ item, fit }: { item: SelectionItem; fit: number }) {
     if (dx || dy) item.onMove(dx, dy)
   }
 
+  const baseW = rect.width * fit
+  const baseH = rect.height * fit
+  const freePreview = Boolean(item.freeResize && !grow.shift)
+  const previewW = freePreview ? Math.max(12, baseW + grow.x) : Math.max(12, baseW + grow.x)
+  const previewH = freePreview
+    ? Math.max(12, baseH + grow.y)
+    : Math.max(12, baseH * (1 + grow.x / Math.max(1, baseW)))
+
   return (
     <button
       type="button"
@@ -498,9 +788,8 @@ function SelectionBox({ item, fit }: { item: SelectionItem; fit: number }) {
       style={{
         left: rect.x * fit,
         top: rect.y * fit,
-        // The resize preview keeps the box aspect.
-        width: rect.width * fit + grow,
-        height: rect.height * fit * (1 + grow / (rect.width * fit)),
+        width: previewW,
+        height: previewH,
         transform: transform.trim() || undefined,
       }}
       onDoubleClick={item.onEdit}
@@ -524,11 +813,13 @@ function SelectionBox({ item, fit }: { item: SelectionItem; fit: number }) {
           onPointerDown={(e) => {
             if (e.button !== 0) return
             e.stopPropagation()
-            resize.current = e.clientX
+            resize.current = { x: e.clientX, y: e.clientY }
             e.currentTarget.setPointerCapture(e.pointerId)
           }}
           onPointerMove={(e) => {
-            if (resize.current !== null) setGrow(e.clientX - resize.current)
+            if (!resize.current) return
+            const local = toLocal(e.clientX - resize.current.x, e.clientY - resize.current.y)
+            setGrow({ x: local.x, y: local.y, shift: e.shiftKey })
           }}
           onPointerUp={endResize}
           onPointerCancel={endResize}

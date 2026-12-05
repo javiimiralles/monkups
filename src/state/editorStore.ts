@@ -8,7 +8,7 @@ import {
   undoHistory,
   type History,
 } from '../domain/history'
-import { newOverlay, type Overlay } from '../domain/overlays'
+import { isTextOverlay, newOverlay, type CreatableOverlayKind, type Overlay } from '../domain/overlays'
 import {
   DEFAULT_SETTINGS,
   MAX_SCREENS,
@@ -87,8 +87,8 @@ type EditorState = Settings & {
   moveScreen: (id: string, step: -1 | 1) => void
   setScreen: (id: string, patch: Partial<Omit<ScreenSettings, 'id'>>) => void
   setBackgroundImage: (file: File) => void
-  /** Adds and selects a text or button overlay; returns its id. */
-  addOverlay: (kind: 'text' | 'button') => string
+  /** Adds and selects a text, button, or annotation overlay; returns its id. */
+  addOverlay: (kind: CreatableOverlayKind) => string
   /** Adds and selects a logo once its image size is known. */
   addLogo: (file: File) => void
   replaceLogo: (id: string, file: File) => void
@@ -119,6 +119,7 @@ const CONTINUOUS_OVERLAY_KEYS = new Set([
   'x',
   'y',
   'width',
+  'height',
   'rotation',
   'opacity',
   'size',
@@ -126,11 +127,15 @@ const CONTINUOUS_OVERLAY_KEYS = new Set([
   'letterSpacing',
   'color',
   'fill',
+  'fillOpacity',
   'radius',
   'padX',
   'padY',
   'border',
   'text',
+  'intensity',
+  'strokeWidth',
+  'curve',
 ])
 
 const hasSettingsPatch = (patch: Partial<EditorState>) => Object.keys(patch).some((k) => SETTINGS_KEYS.has(k))
@@ -469,12 +474,15 @@ export const useEditor = create<EditorState>((rawSet, get) => {
     },
     startEditing: (id) => {
       const overlay = get().overlays.find((o) => o.id === id)
-      if (overlay && overlay.kind !== 'logo') setState({ editing: id, selection: { kind: 'overlay', id } })
+      if (overlay && isTextOverlay(overlay)) setState({ editing: id, selection: { kind: 'overlay', id } })
     },
     // Only the overlay being edited can be committed, so a blur after Escape changes nothing.
     commitEditing: (id, text) => {
       if (get().editing !== id) return
-      setState({ editing: null, overlays: get().overlays.map((o) => (o.id === id ? { ...o, text } : o)) }, { record: true })
+      setState(
+        { editing: null, overlays: get().overlays.map((o) => (o.id === id && isTextOverlay(o) ? { ...o, text } : o)) },
+        { record: true },
+      )
     },
     cancelEditing: () => setState({ editing: null }),
     openProject: (record) => loadRecord(record, { id: record.id, name: record.name }),
