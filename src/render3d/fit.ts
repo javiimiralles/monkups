@@ -5,6 +5,7 @@ import {
   type AnglePreset,
   type CameraAngles,
   type DeviceModel,
+  type Orientation,
   type Vec3,
 } from './angles'
 import { laptopBounds } from './laptop'
@@ -13,6 +14,8 @@ import { phoneBounds } from './phone'
 export interface Framing {
   /** Device rotation around X (the phone lies flat for the top view). */
   tilt: number
+  /** Device rotation around Z (90° for landscape phone). */
+  roll: number
   /** Height of the surface the device rests on, after tilting. */
   floorY: number
   /** Floor area the contact shadow covers: [minX, maxX, minZ, maxZ]. */
@@ -30,6 +33,8 @@ export interface FramingOptions {
   camera?: Partial<CameraAngles>
   /** Laptop lid opening angle in degrees (defaults to DEFAULT_LID_ANGLE). */
   lidAngle?: number
+  /** Phone orientation ('portrait' default; 'landscape' rotates the 3D phone 90° around Z). */
+  orientation?: Orientation
   /** Camera zoom factor (> 1 zooms closer, < 1 zooms further out; defaults to 1). */
   zoom?: number
   /**
@@ -44,10 +49,10 @@ export interface FramingOptions {
 
 const PADDING = 0.04
 
-function buildBounds(model: DeviceModel, tilt: number, lidAngle: number) {
-  const tiltM = new Matrix4().makeRotationX(tilt)
+function buildBounds(model: DeviceModel, tilt: number, lidAngle: number, roll = 0) {
+  const rotM = new Matrix4().makeRotationX(tilt).multiply(new Matrix4().makeRotationZ(roll))
   const pts = (model === 'phone' ? phoneBounds() : laptopBounds(lidAngle)).map((p) =>
-    new Vector3(...p).applyMatrix4(tiltM),
+    new Vector3(...p).applyMatrix4(rotM),
   )
 
   const min = new Vector3(Infinity, Infinity, Infinity)
@@ -102,7 +107,8 @@ function projectRegion(pts: Vector3[], camera: PerspectiveCamera) {
 export function framing(model: DeviceModel, angle: AnglePreset, options?: FramingOptions): Framing {
   const pose = cameraPose(model, angle, options?.camera)
   const lidAngle = options?.lidAngle ?? DEFAULT_LID_ANGLE
-  const current = buildBounds(model, pose.tilt, lidAngle)
+  const roll = model === 'phone' && options?.orientation === 'landscape' ? Math.PI / 2 : 0
+  const current = buildBounds(model, pose.tilt, lidAngle, roll)
 
   let camera: PerspectiveCamera
   let region: Framing['region']
@@ -110,7 +116,7 @@ export function framing(model: DeviceModel, angle: AnglePreset, options?: Framin
   if (options?.stableBounds) {
     const basePose = cameraPose(model, angle, options.stableBounds.camera)
     const baseLid = options.stableBounds.lidAngle ?? DEFAULT_LID_ANGLE
-    const base = buildBounds(model, basePose.tilt, baseLid)
+    const base = buildBounds(model, basePose.tilt, baseLid, roll)
     const baseCamera = buildCamera(base.center, base.radius, basePose.direction, basePose.fov)
     region = projectRegion(base.pts, baseCamera)
     camera = buildCamera(
@@ -139,6 +145,7 @@ export function framing(model: DeviceModel, angle: AnglePreset, options?: Framin
 
   return {
     tilt: pose.tilt,
+    roll,
     floorY: current.floorY,
     footprint: current.footprint,
     camera,

@@ -7,6 +7,7 @@ import {
   type WatermarkPosition,
 } from './scene.ts'
 import type { Animation } from './animation.ts'
+import type { Orientation } from './devices.ts'
 import type { Layout } from './layout.ts'
 import { newOverlay, type Overlay } from './overlays.ts'
 import type { FrameStyle, Rotation } from './styles.ts'
@@ -31,7 +32,9 @@ export type ScreenSettings = {
   camera?: { azimuth: number; elevation: number }
   /** Laptop 3D lid opening angle in degrees (0 = closed, 90 = upright, 106 = default); ignored by other devices. */
   lidAngle?: number
-  /** Editable browser chrome text (URL in Safari & Chrome, tab title in Chrome); other devices ignore them. */
+  /** Hardware orientation for phones, tablets, and 3D phones ('portrait' when omitted). */
+  orientation?: Orientation
+  /** Editable chrome text (URL in Safari & Chrome, tab title in Chrome, window title in macOS/Windows desktop frames). */
   browserUrl?: string
   browserTitle?: string
   /** How the screenshot fills the screen area ('cover' crops to fill, 'contain' letterboxes). */

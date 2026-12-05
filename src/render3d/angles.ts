@@ -2,7 +2,8 @@
 
 export type DeviceModel = 'phone' | 'laptop'
 export type AnglePreset = 'front' | 'three-quarter-left' | 'three-quarter-right' | 'low-hero' | 'top'
-export type DeviceColor = 'silver' | 'space-black'
+export type DeviceColor = 'silver' | 'space-black' | 'clay-light' | 'clay-dark' | 'matte-sand'
+export type Orientation = 'portrait' | 'landscape'
 
 export const ANGLE_PRESETS: readonly AnglePreset[] = [
   'front',
@@ -11,7 +12,13 @@ export const ANGLE_PRESETS: readonly AnglePreset[] = [
   'low-hero',
   'top',
 ]
-export const DEVICE_COLORS: readonly DeviceColor[] = ['silver', 'space-black']
+export const DEVICE_COLORS: readonly DeviceColor[] = [
+  'silver',
+  'space-black',
+  'clay-light',
+  'clay-dark',
+  'matte-sand',
+]
 
 export type Vec3 = [number, number, number]
 
@@ -87,11 +94,72 @@ export function cameraPose(model: DeviceModel, angle: AnglePreset, customCamera?
   return { direction, fov, tilt }
 }
 
-/** sRGB hex colours of the device materials. */
-export function deviceColors(color: DeviceColor) {
-  return color === 'silver'
-    ? { body: 0xc4c7cc, back: 0xd9dbde, keys: 0x0b0b0c, hinge: 0x8c8f94 }
-    : { body: 0x3a3b3f, back: 0x2e2f33, keys: 0x070708, hinge: 0x1f2023 }
+export interface DeviceMaterialColors {
+  body: number
+  back: number
+  keys: number
+  hinge: number
+  /** PBR metalness of the chassis (1 for anodized metal, ~0.04 for matte clay). */
+  metalness: number
+  /** PBR roughness of the chassis (laptop body). */
+  roughness: number
+  /** Optional phone-specific chassis roughness when different from laptop. */
+  phoneRoughness?: number
+  /** True for matte/clay studio finishes. */
+  clay?: boolean
+}
+
+const MATERIALS: Record<DeviceColor, DeviceMaterialColors> = {
+  silver: {
+    body: 0xc4c7cc,
+    back: 0xd9dbde,
+    keys: 0x0b0b0c,
+    hinge: 0x8c8f94,
+    metalness: 1,
+    roughness: 0.36,
+    phoneRoughness: 0.28,
+  },
+  'space-black': {
+    body: 0x3a3b3f,
+    back: 0x2e2f33,
+    keys: 0x070708,
+    hinge: 0x1f2023,
+    metalness: 1,
+    roughness: 0.36,
+    phoneRoughness: 0.28,
+  },
+  'clay-light': {
+    body: 0xe6e7ea,
+    back: 0xedeef0,
+    keys: 0xd3d5da,
+    hinge: 0xc9ccd2,
+    metalness: 0.04,
+    roughness: 0.78,
+    clay: true,
+  },
+  'clay-dark': {
+    body: 0x2f3237,
+    back: 0x282a2f,
+    keys: 0x1f2125,
+    hinge: 0x24262b,
+    metalness: 0.04,
+    roughness: 0.78,
+    clay: true,
+  },
+  'matte-sand': {
+    body: 0xd8cec0,
+    back: 0xe1d8cb,
+    keys: 0xc2b6a6,
+    hinge: 0xb5a897,
+    metalness: 0.04,
+    roughness: 0.78,
+    clay: true,
+  },
+}
+
+/** sRGB hex colours and PBR surface properties of the device materials. */
+export function deviceColors(color: DeviceColor): DeviceMaterialColors {
+  return MATERIALS[color] ?? MATERIALS.silver
 }
 
 export type ScreenFraming = {

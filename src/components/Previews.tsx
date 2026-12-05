@@ -65,7 +65,15 @@ export function DevicePreview({ device: picked }: { device: Device }) {
   return (
     <Mini>
       <span className="thumb-center" style={realistic ? { transform: 'perspective(600px) rotateY(-24deg)' } : undefined}>
-        <DeviceFrame device={device} width={size.width} height={size.height} radius={10} shadow="none" frameStyle="default">
+        <DeviceFrame
+          device={device}
+          width={size.width}
+          height={size.height}
+          radius={10}
+          shadow="none"
+          frameStyle="default"
+          browserTitle={device.kind === 'window' ? 'App' : undefined}
+        >
           {MEDIA}
         </DeviceFrame>
       </span>

@@ -21,6 +21,10 @@ const screen = z.strictObject({
   scale: z.number().min(0.2).max(2).optional().describe('Size relative to the layout slot'),
   angle: oneOf(ANGLE_PRESETS).optional(),
   color: oneOf(DEVICE_COLORS).optional(),
+  orientation: z
+    .enum(['portrait', 'landscape'])
+    .optional()
+    .describe('Orientation of phone, tablet, and 3D phone frames (portrait default)'),
   camera: z
     .strictObject({
       azimuth: z.number().min(-180).max(180),
@@ -35,7 +39,11 @@ const screen = z.strictObject({
     .optional()
     .describe('Laptop 3D lid opening angle in degrees (0 = closed, 90 = upright, 106 = default)'),
   browserUrl: z.string().max(120).optional().describe('URL shown in the address bar of browser frames'),
-  browserTitle: z.string().max(80).optional().describe('Tab title shown in Chrome browser frames'),
+  browserTitle: z
+    .string()
+    .max(80)
+    .optional()
+    .describe('Tab title shown in Chrome browser frames or window title in macOS/Windows desktop frames'),
   mediaFit: z.enum(['cover', 'contain']).optional().describe('How the screenshot fills the screen: cover or contain'),
   mediaPosX: percent.optional().describe('Horizontal focal position of the screenshot, 0-100%'),
   mediaPosY: percent.optional().describe('Vertical focal position of the screenshot, 0-100%'),
@@ -118,7 +126,7 @@ export const DesignPatchSchema = z.strictObject({
     .describe('All screens in order; screen i keeps the image of current screen i, extra current screens are removed'),
   layout: z.strictObject({ preset: ids(LAYOUT_PRESETS), gap: z.number().min(0).max(20) }).optional(),
   ratio: ids(RATIOS).optional(),
-  radius: z.number().min(0).max(120).optional().describe('Corner radius of screenshot and browser frames'),
+  radius: z.number().min(0).max(120).optional().describe('Corner radius of screenshot, browser, and desktop window frames'),
   frameStyle: ids(FRAME_STYLES).optional(),
   rotation: z
     .strictObject({ x: z.number().min(-60).max(60), y: z.number().min(-60).max(60), z: z.number().min(-180).max(180) })

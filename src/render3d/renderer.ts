@@ -32,6 +32,7 @@ import {
   type CameraAngles,
   type DeviceColor,
   type DeviceModel,
+  type Orientation,
   type ScreenFraming,
 } from './angles'
 import { applyFraming, framing, type Framing, type FramingOptions } from './fit'
@@ -40,12 +41,14 @@ import { buildPhone } from './phone'
 import { disposeTree, type DeviceMesh } from './shapes'
 
 export { projectedAspect } from './fit'
-export type { AnglePreset, CameraAngles, DeviceColor, DeviceModel, ScreenFraming } from './angles'
+export type { AnglePreset, CameraAngles, DeviceColor, DeviceModel, Orientation, ScreenFraming } from './angles'
 
 export interface RenderOptions {
   model: DeviceModel
   angle: AnglePreset
   color: DeviceColor
+  /** Phone orientation ('portrait' default; 'landscape' rotates the 3D phone 90° around Z). */
+  orientation?: Orientation
   /** Custom camera angles in degrees; omitted fields fall back to `angle` preset. */
   camera?: Partial<CameraAngles>
   /** Laptop lid opening angle in degrees (defaults to DEFAULT_LID_ANGLE). */
@@ -240,6 +243,10 @@ export function createDeviceRenderer(
       const d = device(opts.model)
       for (const [model, other] of Object.entries(devices)) other!.mesh.group.visible = model === opts.model
 
+      // Update phone orientation before setScreen so screen UVs and aspect ratio match portrait/landscape.
+      const orientation: Orientation = opts.orientation ?? 'portrait'
+      d.mesh.setOrientation?.(orientation)
+
       const isVideo = typeof HTMLVideoElement !== 'undefined' && opts.screen instanceof HTMLVideoElement
       const videoReady = !isVideo || (opts.screen as HTMLVideoElement).readyState >= 2
 
@@ -272,16 +279,17 @@ export function createDeviceRenderer(
       const f = framing(opts.model, opts.angle, {
         camera: opts.camera,
         lidAngle,
+        orientation,
         zoom: opts.zoom,
         stableBounds: opts.stableBounds,
       })
-      d.mesh.group.rotation.x = f.tilt
+      d.mesh.group.rotation.set(f.tilt, 0, f.roll, 'XYZ')
       d.mesh.setLidAngle?.(lidAngle)
       d.mesh.setColor(opts.color)
 
-      // Contact shadow depends only on device geometry (model, floor tilt, and laptop lid opening), not camera orbit.
+      // Contact shadow depends only on device geometry (model, floor tilt/roll, and laptop lid opening), not camera orbit.
       const lidKey = opts.model === 'laptop' ? lidAngle.toFixed(2) : ''
-      const key = `${opts.model}|${f.tilt.toFixed(4)}|${lidKey}`
+      const key = `${opts.model}|${f.tilt.toFixed(4)}|${f.roll.toFixed(4)}|${lidKey}`
       if (key !== shadowKey) {
         shadowKey = key
         d.mesh.group.updateMatrixWorld(true)

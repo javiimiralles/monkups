@@ -1,23 +1,24 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { GEOMETRY, type Device } from '../domain/devices'
+import { GEOMETRY, type Device, type Orientation } from '../domain/devices'
 import { stylePad, type FrameStyle } from '../domain/styles'
 
 type Props = {
   device: Device
-  /** Device width in stage pixels; all frame geometry is expressed in em of width / 100. */
+  /** Device width in stage pixels; all frame geometry is expressed in em of width / 100 (or height / 100 for landscape hardware). */
   width: number
   height: number
   radius: number
   shadow: string
-  /** Applies to screenshots and browser windows only; hardware has its own body. */
+  /** Applies to screenshots, browser windows, and desktop windows only; hardware has its own body. */
   frameStyle: FrameStyle
+  orientation?: Orientation
   browserUrl?: string
   browserTitle?: string
   mediaFit?: 'cover' | 'contain'
   children: ReactNode
 }
 
-/** Draws the hardware or browser chrome around `children` (the media or placeholder). */
+/** Draws the hardware, browser, or desktop window chrome around `children` (the media or placeholder). */
 export function DeviceFrame({
   device,
   width,
@@ -25,6 +26,7 @@ export function DeviceFrame({
   radius,
   shadow,
   frameStyle,
+  orientation = 'portrait',
   browserUrl,
   browserTitle,
   mediaFit,
@@ -80,14 +82,49 @@ export function DeviceFrame({
         </div>,
       )
     }
+    case 'window': {
+      const dark = device.theme === 'dark'
+      const platform = device.platform ?? 'macos'
+      const title = browserTitle?.trim() ?? ''
+      return styled(
+        <div className={`window ${platform} ${dark ? 'dark' : 'light'}`} style={{ borderRadius: radius }}>
+          <div className={`titlebar-${platform}`} style={{ height: `${g.toolbar.window}em` }}>
+            {platform === 'macos' ? (
+              <>
+                <Lights />
+                <div className="window-title">{title && <span className="chrome-text">{title}</span>}</div>
+                <div className="window-spacer" aria-hidden="true" />
+              </>
+            ) : (
+              <>
+                <div className="window-title">{title && <span className="chrome-text">{title}</span>}</div>
+                <WindowsControls />
+              </>
+            )}
+          </div>
+          <div className="screen" data-fit={fitAttr}>
+            {children}
+          </div>
+        </div>,
+      )
+    }
     case 'phone':
     case 'tablet': {
       const bezel = device.kind === 'phone' ? g.phoneBezel : g.tabletBezel
+      const landscape = orientation === 'landscape'
+      const hwBox: CSSProperties = { width, height, fontSize: (landscape ? height : width) / 100 }
+      const variantClass = device.variant ? ` ${device.variant}` : ''
+      const sharpClass = device.id === 'galaxy-s25-ultra' ? ' sharp' : ''
       return (
-        <div className={`hardware ${device.kind}`} style={{ ...box, ...drop, padding: `${bezel}em` }}>
+        <div
+          className={`hardware ${device.kind}${variantClass}${sharpClass}`}
+          data-orientation={orientation}
+          style={{ ...hwBox, ...drop, padding: `${bezel}em` }}
+        >
           <div className="screen" data-fit={fitAttr}>
             {children}
-            {device.kind === 'phone' && <div className="island" />}
+            {device.kind === 'phone' &&
+              (device.variant === 'android' ? <div className="punch-hole" /> : <div className="island" />)}
           </div>
         </div>
       )
@@ -119,6 +156,28 @@ function Lights() {
       <span />
       <span />
       <span />
+    </div>
+  )
+}
+
+function WindowsControls() {
+  return (
+    <div className="win-controls" aria-hidden="true">
+      <span className="win-btn">
+        <svg viewBox="0 0 12 12">
+          <path d="M2 6h8" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
+        </svg>
+      </span>
+      <span className="win-btn">
+        <svg viewBox="0 0 12 12">
+          <rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1" fill="none" stroke="currentColor" strokeWidth="1.1" />
+        </svg>
+      </span>
+      <span className="win-btn win-close">
+        <svg viewBox="0 0 12 12">
+          <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
+        </svg>
+      </span>
     </div>
   )
 }

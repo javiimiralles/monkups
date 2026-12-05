@@ -15,9 +15,9 @@ import {
 const len = (v: readonly number[]) => Math.hypot(...v)
 
 describe('cameraPose', () => {
-  it('lists the five presets and two colours', () => {
+  it('lists the five presets and five finishes', () => {
     expect(ANGLE_PRESETS).toEqual(['front', 'three-quarter-left', 'three-quarter-right', 'low-hero', 'top'])
-    expect(DEVICE_COLORS).toEqual(['silver', 'space-black'])
+    expect(DEVICE_COLORS).toEqual(['silver', 'space-black', 'clay-light', 'clay-dark', 'matte-sand'])
   })
 
   it('exposes exact preset angles that match cameraPose', () => {
@@ -112,9 +112,31 @@ describe('cameraPose', () => {
 })
 
 describe('deviceColors', () => {
-  it('makes space black darker than silver', () => {
-    const lum = (hex: number) => ((hex >> 16) & 255) + ((hex >> 8) & 255) + (hex & 255)
-    expect(lum(deviceColors('space-black').body)).toBeLessThan(lum(deviceColors('silver').body))
+  const lum = (hex: number) => ((hex >> 16) & 255) + ((hex >> 8) & 255) + (hex & 255)
+
+  it('makes space black darker than silver and keeps both metallic', () => {
+    const silver = deviceColors('silver')
+    const black = deviceColors('space-black')
+    expect(lum(black.body)).toBeLessThan(lum(silver.body))
+    expect(silver.metalness).toBe(1)
+    expect(black.metalness).toBe(1)
+    expect(silver.roughness).toBeCloseTo(0.36)
+    expect(silver.phoneRoughness).toBeCloseTo(0.28)
+    expect(silver.clay).toBeUndefined()
+    expect(black.clay).toBeUndefined()
+  })
+
+  it('provides matte clay PBR parameters for clay-light, clay-dark, and matte-sand', () => {
+    const light = deviceColors('clay-light')
+    const sand = deviceColors('matte-sand')
+    const dark = deviceColors('clay-dark')
+    for (const finish of [light, sand, dark]) {
+      expect(finish.clay).toBe(true)
+      expect(finish.metalness).toBeCloseTo(0.04)
+      expect(finish.roughness).toBeCloseTo(0.78)
+    }
+    expect(lum(light.body)).toBeGreaterThan(lum(sand.body))
+    expect(lum(sand.body)).toBeGreaterThan(lum(dark.body))
   })
 })
 

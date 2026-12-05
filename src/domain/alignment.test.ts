@@ -132,4 +132,13 @@ describe('computeScreenRects', () => {
     expect(rect.x + rect.width / 2).toBeCloseTo(stage.width / 2 + 120)
     expect(rect.y + rect.height / 2).toBeCloseTo(stage.height / 2 - 45)
   })
+
+  it('threads screen orientation into deviceAspect when computing placed screen rects', () => {
+    const portrait = { ...newScreen('pixel-9-pro', 's1'), orientation: 'portrait' as const }
+    const landscape = { ...newScreen('pixel-9-pro', 's1'), orientation: 'landscape' as const }
+    const [pRect] = computeScreenRects([portrait], {}, { preset: 'row', gap: 4 }, 'default', stage)
+    const [lRect] = computeScreenRects([landscape], {}, { preset: 'row', gap: 4 }, 'default', stage)
+    expect(pRect.height).toBeGreaterThan(pRect.width)
+    expect(lRect.width).toBeGreaterThan(lRect.height)
+  })
 })
