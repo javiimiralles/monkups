@@ -16,7 +16,7 @@ import {
 export { MAX_SCREENS }
 
 export type VideoFormat = 'mp4' | 'webm' | 'gif'
-export type ExportFormat = 'png' | 'jpeg' | VideoFormat
+export type ExportFormat = 'png' | 'jpeg' | 'webp' | VideoFormat
 export const isVideoFormat = (f: ExportFormat): f is VideoFormat => f === 'mp4' || f === 'webm' || f === 'gif'
 
 type Actions =
@@ -37,6 +37,7 @@ type Actions =
   | 'commitEditing'
   | 'cancelEditing'
   | 'openProject'
+  | 'restoreDraft'
   | 'newProject'
   | 'set'
 
@@ -82,6 +83,7 @@ type EditorState = Settings & {
   commitEditing: (id: string, text: string) => void
   cancelEditing: () => void
   openProject: (record: ProjectRecord) => void
+  restoreDraft: (record: ProjectRecord, project: { id: string; name: string } | null) => void
   newProject: () => void
   set: (patch: Partial<Omit<EditorState, Actions>>) => void
 }
@@ -136,6 +138,36 @@ export const useEditor = create<EditorState>((rawSet, get) => {
 
   const addOverlays = (overlay: Overlay) =>
     setState({ overlays: [...get().overlays, overlay], selection: { kind: 'overlay', id: overlay.id } })
+
+  const loadRecord = (record: ProjectRecord, project: { id: string; name: string } | null) => {
+    releaseUrls()
+    const settings = restoreSettings(record.settings)
+    const background =
+      record.backgroundImage && settings.background.kind === 'image'
+        ? { ...settings.background, url: URL.createObjectURL(record.backgroundImage) }
+        : settings.background
+    const media = Object.fromEntries(
+      Object.entries(savedMedia(record, settings.screens)).map(([id, m]) => [
+        id,
+        { url: URL.createObjectURL(m.blob), size: m.size },
+      ]),
+    )
+    const images = record.overlayImages ?? {}
+    // Saved logo URLs are dead; each logo gets a fresh URL for its saved image (none if it was lost).
+    const overlays = settings.overlays.map((o) =>
+      o.kind === 'logo' ? { ...o, src: images[o.id] ? URL.createObjectURL(images[o.id]) : '' } : o,
+    )
+    setState({
+      ...settings,
+      background,
+      media,
+      overlays,
+      selection: { kind: 'screen', id: settings.screens[0].id },
+      editing: null,
+      notice: '',
+      project,
+    })
+  }
 
   const empty = {
     media: {},
@@ -267,35 +299,8 @@ export const useEditor = create<EditorState>((rawSet, get) => {
       setState({ editing: null, overlays: get().overlays.map((o) => (o.id === id ? { ...o, text } : o)) })
     },
     cancelEditing: () => setState({ editing: null }),
-    openProject: (record) => {
-      releaseUrls()
-      const settings = restoreSettings(record.settings)
-      const background =
-        record.backgroundImage && settings.background.kind === 'image'
-          ? { ...settings.background, url: URL.createObjectURL(record.backgroundImage) }
-          : settings.background
-      const media = Object.fromEntries(
-        Object.entries(savedMedia(record, settings.screens)).map(([id, m]) => [
-          id,
-          { url: URL.createObjectURL(m.blob), size: m.size },
-        ]),
-      )
-      const images = record.overlayImages ?? {}
-      // Saved logo URLs are dead; each logo gets a fresh URL for its saved image (none if it was lost).
-      const overlays = settings.overlays.map((o) =>
-        o.kind === 'logo' ? { ...o, src: images[o.id] ? URL.createObjectURL(images[o.id]) : '' } : o,
-      )
-      setState({
-        ...settings,
-        background,
-        media,
-        overlays,
-        selection: { kind: 'screen', id: settings.screens[0].id },
-        editing: null,
-        notice: '',
-        project: { id: record.id, name: record.name },
-      })
-    },
+    openProject: (record) => loadRecord(record, { id: record.id, name: record.name }),
+    restoreDraft: (record, project) => loadRecord(record, project),
     newProject: () => {
       releaseUrls()
       setState({ ...DEFAULT_SETTINGS, ...empty, project: null })

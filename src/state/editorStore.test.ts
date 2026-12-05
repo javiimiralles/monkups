@@ -28,6 +28,11 @@ describe('video export formats need an animation', () => {
     useEditor.getState().set({ radius: 10 })
     expect(useEditor.getState().exportFormat).toBe('gif')
   })
+
+  it('keeps WebP as an image format when animation is set to None', () => {
+    useEditor.getState().set({ exportFormat: 'webp', animation: DEFAULT_SETTINGS.animation })
+    expect(useEditor.getState().exportFormat).toBe('webp')
+  })
 })
 
 // Node has no Image; this one reports a fixed size as soon as its source is set.
@@ -284,5 +289,23 @@ describe('overlays', () => {
     const media = state().media
     state().set({ overlays: [newOverlay('button')] })
     expect(state().media).toBe(media)
+  })
+
+  it('restores a draft with its blobs and preserves the given project reference', async () => {
+    state().addScreens([png()])
+    state().addLogo(png())
+    await flush()
+    state().set({ ratio: '16:9' })
+    const record = await toRecord('__draft__', 'Draft')
+
+    state().newProject()
+    state().restoreDraft(record, null)
+    expect(state().project).toBeNull()
+    expect(state().ratio).toBe('16:9')
+    expect(Object.keys(state().media)).toHaveLength(1)
+    expect(logoOf(state().overlays[0])?.src).toMatch(/^blob:/)
+
+    state().restoreDraft(record, { id: 'p-1', name: 'Launch' })
+    expect(state().project).toEqual({ id: 'p-1', name: 'Launch' })
   })
 })

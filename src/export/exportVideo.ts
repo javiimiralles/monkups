@@ -112,10 +112,16 @@ async function encodeGif(node: HTMLElement, duration: number, onProgress: Progre
   return new Blob([gif.bytes()], { type: 'image/gif' })
 }
 
-export async function exportVideo(node: HTMLElement, format: VideoFormat, duration: number, onProgress: Progress) {
+export async function exportVideo(
+  node: HTMLElement,
+  format: VideoFormat,
+  duration: number,
+  onProgress: Progress,
+  projectName?: string | null,
+) {
   const blob =
     format === 'gif'
       ? await encodeGif(node, duration, onProgress)
       : await encodeVideo(node, format, duration, onProgress)
-  saveBlob(blob, format)
+  saveBlob(blob, format, projectName)
 }

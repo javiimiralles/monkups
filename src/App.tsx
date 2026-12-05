@@ -4,11 +4,13 @@ import { Sidebar } from './components/Sidebar'
 import { Stage } from './components/Stage'
 import { frameSize } from './domain/scene'
 import { copyImage, downloadImage } from './export/exportImage'
+import { startAutosave } from './services/autosave'
 import { MAX_SCREENS, isVideoFormat, selectedScreenId, useEditor, type ExportFormat } from './state/editorStore'
 
 const FORMATS: { id: ExportFormat; label: string }[] = [
   { id: 'png', label: 'PNG' },
   { id: 'jpeg', label: 'JPEG' },
+  { id: 'webp', label: 'WebP' },
   { id: 'mp4', label: 'MP4' },
   { id: 'webm', label: 'WebM' },
   { id: 'gif', label: 'GIF' },
@@ -30,6 +32,20 @@ export function App() {
   const [status, setStatus] = useState('')
   // While text is edited in place, its caret and focus must never reach an export.
   const locked = !Object.keys(media).length || busy || playhead !== null || editing !== null
+
+  useEffect(() => {
+    let clearTimer: ReturnType<typeof setTimeout> | undefined
+    const stop = startAutosave({
+      onRestored: () => {
+        setStatus('Draft restored')
+        clearTimer = setTimeout(() => setStatus((cur) => (cur === 'Draft restored' ? '' : cur)), 3000)
+      },
+    })
+    return () => {
+      clearTimeout(clearTimer)
+      stop()
+    }
+  }, [])
 
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
@@ -89,11 +105,15 @@ export function App() {
   }
 
   const exportCurrent = async (node: HTMLElement) => {
-    if (!isVideoFormat(exportFormat)) return downloadImage(node, exportFormat, exportScale)
+    if (!isVideoFormat(exportFormat)) return downloadImage(node, exportFormat, exportScale, project?.name)
     // The video encoders are large; load them only when a video is exported.
     const { exportVideo } = await import('./export/exportVideo')
-    await exportVideo(node, exportFormat, animation.duration, (done, total) =>
-      setStatus(`Rendering frame ${done}/${total}…`),
+    await exportVideo(
+      node,
+      exportFormat,
+      animation.duration,
+      (done, total) => setStatus(`Rendering frame ${done}/${total}…`),
+      project?.name,
     )
   }
 
