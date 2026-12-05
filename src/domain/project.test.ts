@@ -50,6 +50,42 @@ describe('applyTemplate', () => {
       ['b', 'chrome-dark'],
     ])
   })
+
+  it('applies template browserUrl and browserTitle without leaking earlier browser text', () => {
+    const current = [
+      {
+        id: 'a',
+        deviceId: 'chrome-light',
+        dx: 0,
+        dy: 0,
+        scale: 1,
+        angle: 'front' as const,
+        color: 'silver' as const,
+        browserUrl: 'https://old.example.com',
+        browserTitle: 'Old Tab',
+      },
+    ]
+    const withChromeText = applyTemplate(
+      {
+        id: 'browser-demo',
+        name: 'Browser Demo',
+        settings: {
+          screens: [{ deviceId: 'chrome-dark', browserUrl: 'https://monkups.app', browserTitle: 'Monkups' }],
+        },
+      },
+      current,
+    )
+    expect(withChromeText.screens[0]).toMatchObject({
+      id: 'a',
+      deviceId: 'chrome-dark',
+      browserUrl: 'https://monkups.app',
+      browserTitle: 'Monkups',
+    })
+
+    const plainBrowser = applyTemplate(TEMPLATES.find((t) => t.id === 'dark-browser')!, current)
+    expect(plainBrowser.screens[0].browserUrl).toBeUndefined()
+    expect(plainBrowser.screens[0].browserTitle).toBeUndefined()
+  })
 })
 
 describe('TEMPLATES', () => {
@@ -101,6 +137,37 @@ describe('restoreSettings', () => {
   it('gives screens saved before realistic devices the default angle and colour', () => {
     const old = [{ id: 'x', deviceId: 'iphone-16', dx: 1, dy: 2, scale: 0.8 }] as Settings['screens']
     expect(restoreSettings({ screens: old }).screens).toEqual([{ ...old[0], angle: 'front', color: 'silver' }])
+  })
+
+  it('restores saved browserUrl and browserTitle and keeps older screens without them unchanged', () => {
+    const withText = [
+      {
+        id: 'b1',
+        deviceId: 'chrome-light',
+        dx: 0,
+        dy: 0,
+        scale: 1,
+        angle: 'front' as const,
+        color: 'silver' as const,
+        browserUrl: 'https://docs.example.com',
+        browserTitle: 'Documentation',
+      },
+      {
+        id: 'b2',
+        deviceId: 'safari-dark',
+        dx: 0,
+        dy: 0,
+        scale: 1,
+        angle: 'front' as const,
+        color: 'silver' as const,
+      },
+    ]
+    const restored = restoreSettings({ screens: withText }).screens
+    expect(restored).toEqual(withText)
+    expect(restored[0].browserUrl).toBe('https://docs.example.com')
+    expect(restored[0].browserTitle).toBe('Documentation')
+    expect(restored[1].browserUrl).toBeUndefined()
+    expect(restored[1].browserTitle).toBeUndefined()
   })
 })
 

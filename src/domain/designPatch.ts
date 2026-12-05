@@ -21,6 +21,8 @@ const screen = z.strictObject({
   scale: z.number().min(0.2).max(2).optional().describe('Size relative to the layout slot'),
   angle: oneOf(ANGLE_PRESETS).optional(),
   color: oneOf(DEVICE_COLORS).optional(),
+  browserUrl: z.string().max(120).optional().describe('URL shown in the address bar of browser frames'),
+  browserTitle: z.string().max(80).optional().describe('Tab title shown in Chrome browser frames'),
 })
 
 const textStyle = {

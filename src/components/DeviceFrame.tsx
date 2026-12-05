@@ -11,11 +11,23 @@ type Props = {
   shadow: string
   /** Applies to screenshots and browser windows only; hardware has its own body. */
   frameStyle: FrameStyle
+  browserUrl?: string
+  browserTitle?: string
   children: ReactNode
 }
 
 /** Draws the hardware or browser chrome around `children` (the media or placeholder). */
-export function DeviceFrame({ device, width, height, radius, shadow, frameStyle, children }: Props) {
+export function DeviceFrame({
+  device,
+  width,
+  height,
+  radius,
+  shadow,
+  frameStyle,
+  browserUrl,
+  browserTitle,
+  children,
+}: Props) {
   const box: CSSProperties = { width, height, fontSize: width / 100 }
   const drop: CSSProperties = shadow === 'none' ? {} : { filter: `drop-shadow(${shadow})` }
   const g = GEOMETRY
@@ -32,22 +44,31 @@ export function DeviceFrame({ device, width, height, radius, shadow, frameStyle,
   switch (device.kind) {
     case 'browser': {
       const dark = device.theme === 'dark'
+      const url = browserUrl?.trim() ?? ''
+      const title = browserTitle?.trim() ?? ''
+      const secure = /^https:\/\//i.test(url)
       return styled(
         <div className={`browser ${device.browser} ${dark ? 'dark' : 'light'}`} style={{ borderRadius: radius }}>
           {device.browser === 'chrome' ? (
             <div className="toolbar-chrome" style={{ height: `${g.toolbar.chrome}em` }}>
               <div className="tabs">
                 <Lights />
-                <div className="tab" />
+                <div className="tab">{title && <span className="chrome-text">{title}</span>}</div>
               </div>
               <div className="bar">
-                <div className="omnibox" />
+                <div className="omnibox">
+                  {secure && <LockIcon />}
+                  {url && <span className="chrome-text">{url}</span>}
+                </div>
               </div>
             </div>
           ) : (
             <div className="toolbar-safari" style={{ height: `${g.toolbar.safari}em` }}>
               <Lights />
-              <div className="address" />
+              <div className="address">
+                {secure && <LockIcon />}
+                {url && <span className="chrome-text">{url}</span>}
+              </div>
             </div>
           )}
           <div className="screen">{children}</div>
@@ -94,5 +115,20 @@ function Lights() {
       <span />
       <span />
     </div>
+  )
+}
+
+function LockIcon() {
+  return (
+    <svg className="chrome-lock" viewBox="0 0 12 12" aria-hidden="true">
+      <path
+        d="M3.5 5.2V3.8a2.5 2.5 0 0 1 5 0v1.4M2.7 5.2h6.6c.44 0 .8.36.8.8v3.7c0 .44-.36.8-.8.8H2.7a.8.8 0 0 1-.8-.8V6c0-.44.36-.8.8-.8Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   )
 }
