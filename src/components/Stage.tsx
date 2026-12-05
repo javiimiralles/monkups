@@ -7,12 +7,13 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { deviceAspect, getDevice } from '../domain/devices'
-import { PADDING, layoutScreens, placeScreen, type Rect } from '../domain/layout'
+import { computeScreenRects, computeSnap, type SnapGuide } from '../domain/alignment'
+import { getDevice } from '../domain/devices'
+import { type Rect } from '../domain/layout'
 import { backgroundCss, frameSize, sceneLayer, shadowCss } from '../domain/scene'
 import { IDENTITY, ZOOM_PRESETS, poseAt, poseCss } from '../domain/animation'
 import { fontFamily, overlayPx, type Overlay } from '../domain/overlays'
-import { rotationCss, stylePad } from '../domain/styles'
+import { rotationCss } from '../domain/styles'
 import { MAX_SCREENS, selectedScreenId, useEditor } from '../state/editorStore'
 import { Device3D } from './Device3D'
 import { DeviceFrame } from './DeviceFrame'
@@ -54,6 +55,16 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
   const stage = { width, height }
   const areaRef = useRef<HTMLDivElement>(null)
   const [fit, setFit] = useState(0.4)
+  // Transient drag preview moves the dragged element live at 60fps without pushing Zustand history until pointerup.
+  const [dragPreview, setDragPreview] = useState<{ id: string; dx: number; dy: number } | null>(null)
+  const [guides, setGuides] = useState<SnapGuide[]>([])
+
+  useEffect(() => {
+    if (playhead !== null) {
+      setDragPreview(null)
+      setGuides([])
+    }
+  }, [playhead])
 
   useEffect(() => {
     const area = areaRef.current
@@ -67,21 +78,14 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
   }, [width, height])
 
   const single = screens.length === 1
-  // CSS padding percentages resolve against the width on every side.
-  const pad = PADDING * width
-  const innerAspect = (width - 2 * pad) / (height - 2 * pad)
-  const aspects = screens.map((s) => {
-    const device = getDevice(s.deviceId)
-    const size = media[s.id]?.size
-    // An empty lone screenshot fills the stage, as the one-device editor did; empty screens in a set stay uniform.
-    const fallback = device.kind === 'screenshot' && single ? innerAspect : 16 / 10
-    return deviceAspect(device, size ? size.width / size.height : fallback, stylePad(frameStyle), s.angle)
-  })
-  const rects = layoutScreens(layout.preset, layout.gap, stage, aspects).map((slot, i) =>
-    placeScreen(slot, screens[i], stage),
+  const rects = computeScreenRects(screens, media, layout, frameStyle, stage)
+  const displayRects = rects.map((r, i) =>
+    dragPreview && dragPreview.id === screens[i].id
+      ? { ...r, x: r.x + dragPreview.dx, y: r.y + dragPreview.dy }
+      : r,
   )
   // The pose wrapper hugs the composition, so the zoom focus is a percentage of what is shown.
-  const group = bounds(rects)
+  const group = bounds(displayRects)
 
   // Realistic devices take their angle from the 3D camera, so the static rotation leaves them upright.
   const realistic = screens.map((s) => getDevice(s.deviceId).kind === '3d')
@@ -93,6 +97,10 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
   const frame = (i: number) => {
     const s = screens[i]
     const device = getDevice(s.deviceId)
+    const mediaFit = s.mediaFit ?? 'cover'
+    const posX = s.mediaPosX ?? 50
+    const posY = s.mediaPosY ?? 50
+    const zoom = s.mediaZoom ?? 1
     if (device.kind === '3d')
       return (
         <Device3D
@@ -100,10 +108,19 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
           angle={s.angle}
           color={s.color}
           src={media[s.id]?.url}
+          mediaFit={s.mediaFit}
+          mediaPosX={s.mediaPosX}
+          mediaPosY={s.mediaPosY}
+          mediaZoom={s.mediaZoom}
           width={rects[i].width}
           height={rects[i].height}
         />
       )
+    const mediaStyle: CSSProperties = {
+      objectFit: mediaFit,
+      objectPosition: `${posX}% ${posY}%`,
+      ...(zoom !== 1 ? { transform: `scale(${zoom})`, transformOrigin: `${posX}% ${posY}%` } : {}),
+    }
     return (
       <DeviceFrame
         device={device}
@@ -114,9 +131,10 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
         frameStyle={frameStyle}
         browserUrl={s.browserUrl}
         browserTitle={s.browserTitle}
+        mediaFit={mediaFit}
       >
         {media[s.id] ? (
-          <img src={media[s.id].url} alt={`Screen ${i + 1}`} className="media" />
+          <img src={media[s.id].url} alt={`Screen ${i + 1}`} className="media" style={mediaStyle} />
         ) : (
           <div className="placeholder" />
         )}
@@ -216,8 +234,8 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
               // A lone screen keeps the one-device structure: flex-centred, one transform summing pose and rotation.
               <div
                 style={{
-                  left: rects[0].x - (width - rects[0].width) / 2,
-                  top: rects[0].y - (height - rects[0].height) / 2,
+                  left: displayRects[0].x - (width - displayRects[0].width) / 2,
+                  top: displayRects[0].y - (height - displayRects[0].height) / 2,
                   transform: poseCss({ ...pose, rx: tilt(0).x, ry: tilt(0).y, rz: tilt(0).z }),
                   transformOrigin: focus,
                 }}
@@ -241,8 +259,8 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
                     key={s.id}
                     style={{
                       position: 'absolute',
-                      left: rects[i].x - group.x,
-                      top: rects[i].y - group.y,
+                      left: displayRects[i].x - group.x,
+                      top: displayRects[i].y - group.y,
                       // Nested perspective rotations do not compose, so the pose angles join the static rotation here.
                       transform: rotationCss(tilt(i)),
                     }}
@@ -262,6 +280,7 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
                     overlay={o}
                     stage={stage}
                     editing={editing === o.id}
+                    dragOffset={dragPreview?.id === o.id ? { dx: dragPreview.dx, dy: dragPreview.dy } : undefined}
                     onCommit={(text) => commitEditing(o.id, text)}
                     onCancel={cancelEditing}
                   />
@@ -281,6 +300,12 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
         {(hasMedia || overlays.length > 0) && playhead === null && (
           <SelectionLayer
             fit={fit}
+            stage={stage}
+            guides={guides}
+            onDragChange={(preview, nextGuides) => {
+              setDragPreview(preview)
+              setGuides(nextGuides)
+            }}
             items={[
               ...(hasMedia ? screens : []).map(
                 (s, i): SelectionItem => ({
@@ -373,22 +398,30 @@ function OverlayView({
   overlay: o,
   stage,
   editing,
+  dragOffset,
   onCommit,
   onCancel,
 }: {
   overlay: Overlay
   stage: { width: number; height: number }
   editing: boolean
+  dragOffset?: { dx: number; dy: number }
   onCommit: (text: string) => void
   onCancel: () => void
 }) {
   const px = overlayPx(o, stage)
+  const transform = [
+    dragOffset && (dragOffset.dx || dragOffset.dy) ? `translate(${dragOffset.dx}px, ${dragOffset.dy}px)` : '',
+    o.rotation ? `rotate(${o.rotation}deg)` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
   const base: CSSProperties = {
     position: 'absolute',
     left: px.left,
     top: px.top,
     opacity: o.opacity / 100,
-    transform: o.rotation ? `rotate(${o.rotation}deg)` : undefined,
+    transform: transform || undefined,
   }
   if (o.kind === 'logo') {
     const style = { ...base, width: px.width, height: px.height }
@@ -448,21 +481,77 @@ function EditableText({ text, onCommit, onCancel }: { text: string; onCommit: (t
 }
 
 /**
- * Editor-only hit boxes and selection outlines, drawn over the stage in mat pixels.
+ * Editor-only hit boxes, selection outlines, and magnetic snap guides drawn over the stage in mat pixels.
  * It is a sibling of the exported node, so exports and thumbnails never include it.
  */
-function SelectionLayer({ items, fit }: { items: SelectionItem[]; fit: number }) {
+function SelectionLayer({
+  items,
+  fit,
+  stage,
+  guides,
+  onDragChange,
+}: {
+  items: SelectionItem[]
+  fit: number
+  stage: { width: number; height: number }
+  guides: SnapGuide[]
+  onDragChange: (preview: { id: string; dx: number; dy: number } | null, guides: SnapGuide[]) => void
+}) {
   return (
     <div className="selection-layer">
+      {guides.map((g, i) =>
+        g.orientation === 'v' ? (
+          <div
+            key={`v-${i}-${g.pos}`}
+            className="snap-guide snap-guide-v"
+            aria-hidden="true"
+            style={{
+              left: g.pos * fit,
+              top: g.start * fit,
+              height: Math.max(0, (g.end - g.start) * fit),
+            }}
+          />
+        ) : (
+          <div
+            key={`h-${i}-${g.pos}`}
+            className="snap-guide snap-guide-h"
+            aria-hidden="true"
+            style={{
+              top: g.pos * fit,
+              left: g.start * fit,
+              width: Math.max(0, (g.end - g.start) * fit),
+            }}
+          />
+        ),
+      )}
       {items.map((item) => (
-        <SelectionBox key={item.id} item={item} fit={fit} />
+        <SelectionBox
+          key={item.id}
+          item={item}
+          fit={fit}
+          stage={stage}
+          siblings={items.filter((other) => other.id !== item.id).map((other) => other.rect)}
+          onDragChange={onDragChange}
+        />
       ))}
     </div>
   )
 }
 
-function SelectionBox({ item, fit }: { item: SelectionItem; fit: number }) {
-  const drag = useRef<{ x: number; y: number } | null>(null)
+function SelectionBox({
+  item,
+  fit,
+  stage,
+  siblings,
+  onDragChange,
+}: {
+  item: SelectionItem
+  fit: number
+  stage: { width: number; height: number }
+  siblings: Rect[]
+  onDragChange: (preview: { id: string; dx: number; dy: number } | null, guides: SnapGuide[]) => void
+}) {
+  const drag = useRef<{ x: number; y: number; startRect: Rect } | null>(null)
   const [offset, setOffset] = useState({ x: 0, y: 0 })
   const resize = useRef<number | null>(null)
   const [grow, setGrow] = useState(0)
@@ -480,13 +569,28 @@ function SelectionBox({ item, fit }: { item: SelectionItem; fit: number }) {
     item.rotation ? `rotate(${item.rotation}deg)` : '',
   ].join(' ')
 
+  const resolveSnap = (e: ReactPointerEvent) => {
+    const d = drag.current!
+    const rawDx = (e.clientX - d.x) / fit
+    const rawDy = (e.clientY - d.y) / fit
+    if (e.altKey) return { dx: rawDx, dy: rawDy, guides: [] as SnapGuide[] }
+    return computeSnap(d.startRect, rawDx, rawDy, stage, siblings)
+  }
+
   const end = (e: ReactPointerEvent) => {
     if (!drag.current) return
-    const dx = (e.clientX - drag.current.x) / fit
-    const dy = (e.clientY - drag.current.y) / fit
+    const snapped = resolveSnap(e)
     drag.current = null
     setOffset({ x: 0, y: 0 })
-    if (dx || dy) item.onMove(dx, dy)
+    onDragChange(null, [])
+    if (snapped.dx || snapped.dy) item.onMove(snapped.dx, snapped.dy)
+  }
+
+  const cancel = () => {
+    if (!drag.current) return
+    drag.current = null
+    setOffset({ x: 0, y: 0 })
+    onDragChange(null, [])
   }
 
   return (
@@ -507,14 +611,17 @@ function SelectionBox({ item, fit }: { item: SelectionItem; fit: number }) {
       onPointerDown={(e) => {
         if (e.button !== 0) return
         item.onSelect()
-        drag.current = { x: e.clientX, y: e.clientY }
+        drag.current = { x: e.clientX, y: e.clientY, startRect: rect }
         e.currentTarget.setPointerCapture(e.pointerId)
       }}
       onPointerMove={(e) => {
-        if (drag.current) setOffset({ x: e.clientX - drag.current.x, y: e.clientY - drag.current.y })
+        if (!drag.current) return
+        const snapped = resolveSnap(e)
+        setOffset({ x: snapped.dx * fit, y: snapped.dy * fit })
+        onDragChange({ id: item.id, dx: snapped.dx, dy: snapped.dy }, snapped.guides)
       }}
       onPointerUp={end}
-      onPointerCancel={end}
+      onPointerCancel={cancel}
     >
       {item.placeholder && <span className="selection-placeholder">{item.placeholder}</span>}
       {item.selected && item.onResize && (

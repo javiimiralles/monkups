@@ -12,6 +12,9 @@ import { newOverlay, type Overlay } from './overlays.ts'
 import type { FrameStyle, Rotation } from './styles.ts'
 import type { AnglePreset, DeviceColor } from '../render3d/angles.ts'
 
+/** How a screenshot is framed inside its device screen area. */
+export type MediaFit = 'cover' | 'contain'
+
 /** One screenshot slot: its device and its own placement on top of the layout preset. */
 export type ScreenSettings = {
   id: string
@@ -27,6 +30,14 @@ export type ScreenSettings = {
   /** Editable browser chrome text (URL in Safari & Chrome, tab title in Chrome); other devices ignore them. */
   browserUrl?: string
   browserTitle?: string
+  /** How the screenshot fills the screen area ('cover' crops to fill, 'contain' letterboxes). */
+  mediaFit?: MediaFit
+  /** Horizontal focal position of the screenshot, 0..100% (default 50). */
+  mediaPosX?: number
+  /** Vertical focal position of the screenshot, 0..100% (default 50). */
+  mediaPosY?: number
+  /** Screenshot zoom factor, 1..3 (default 1). */
+  mediaZoom?: number
 }
 
 export const MAX_SCREENS = 6

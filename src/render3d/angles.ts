@@ -62,6 +62,16 @@ export function deviceColors(color: DeviceColor) {
     : { body: 0x3a3b3f, back: 0x2e2f33, keys: 0x070708, hinge: 0x1f2023 }
 }
 
+export type ScreenFraming = {
+  fit?: 'cover' | 'contain'
+  /** Horizontal focal position (0 = left, 50 = center, 100 = right). */
+  posX?: number
+  /** Vertical focal position (0 = top, 50 = center, 100 = bottom). */
+  posY?: number
+  /** Zoom factor (1..3, default 1). */
+  zoom?: number
+}
+
 /**
  * Texture repeat/offset that fills a screen of `screenAspect` (width / height) with an image of
  * `imageAspect` like CSS `object-fit: cover`; tall images keep their top, wide ones stay centred.
@@ -74,4 +84,35 @@ export function coverFit(imageAspect: number, screenAspect: number) {
   }
   const ry = imageAspect / screenAspect
   return { repeat: [1, ry] as const, offset: [0, 0] as const }
+}
+
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
+
+/**
+ * Texture repeat/offset for a 3D device screen supporting `cover` and `contain` fit modes,
+ * focal position (`posX`/`posY` in 0..100%), and `zoom` (1..3x).
+ * Texture space has v = 0 at the image top (`flipY = false`).
+ */
+export function screenFit(imageAspect: number, screenAspect: number, framing: ScreenFraming = {}) {
+  const fit = framing.fit ?? 'cover'
+  const px = clamp(framing.posX ?? 50, 0, 100) / 100
+  const py = clamp(framing.posY ?? 50, 0, 100) / 100
+  const zoom = clamp(framing.zoom ?? 1, 1, 3)
+
+  let baseRx = 1
+  let baseRy = 1
+  if (fit === 'contain') {
+    if (imageAspect > screenAspect) baseRy = imageAspect / screenAspect
+    else baseRx = screenAspect / imageAspect
+  } else {
+    if (imageAspect > screenAspect) baseRx = screenAspect / imageAspect
+    else baseRy = imageAspect / screenAspect
+  }
+
+  const rx = baseRx / zoom
+  const ry = baseRy / zoom
+  return {
+    repeat: [rx, ry] as const,
+    offset: [(1 - rx) * px, (1 - ry) * py] as const,
+  }
 }

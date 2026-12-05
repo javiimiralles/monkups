@@ -23,6 +23,10 @@ const screen = z.strictObject({
   color: oneOf(DEVICE_COLORS).optional(),
   browserUrl: z.string().max(120).optional().describe('URL shown in the address bar of browser frames'),
   browserTitle: z.string().max(80).optional().describe('Tab title shown in Chrome browser frames'),
+  mediaFit: z.enum(['cover', 'contain']).optional().describe('How the screenshot fills the screen: cover or contain'),
+  mediaPosX: percent.optional().describe('Horizontal focal position of the screenshot, 0-100%'),
+  mediaPosY: percent.optional().describe('Vertical focal position of the screenshot, 0-100%'),
+  mediaZoom: z.number().min(1).max(3).optional().describe('Screenshot zoom factor, 1-3x'),
 })
 
 const textStyle = {

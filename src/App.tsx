@@ -81,7 +81,7 @@ export function App() {
     return () => window.removeEventListener('paste', onPaste)
   }, [addScreens, media])
 
-  // Global history shortcuts (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl+Y) and shortcuts for the selected overlay.
+  // Global history shortcuts (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl+Y) and shortcuts for the selected screen or overlay.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e.target) || document.querySelector('[role="dialog"]')) return
@@ -101,8 +101,6 @@ export function App() {
           return
         }
       }
-      const overlay = st.selection?.kind === 'overlay' && st.overlays.find((o) => o.id === st.selection!.id)
-      if (!overlay) return
       const step = e.shiftKey ? 5 : 0.5
       const nudge: Record<string, [number, number]> = {
         ArrowLeft: [-step, 0],
@@ -110,6 +108,22 @@ export function App() {
         ArrowUp: [0, -step],
         ArrowDown: [0, step],
       }
+      if (st.selection?.kind === 'screen') {
+        const screen = st.screens.find((sc) => sc.id === st.selection!.id)
+        if (!screen) return
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+          if (st.screens.length === 1 && !st.media[screen.id]) return
+          st.removeScreen(screen.id)
+        } else if (nudge[e.key]) {
+          st.setScreen(screen.id, { dx: screen.dx + nudge[e.key][0], dy: screen.dy + nudge[e.key][1] })
+        } else {
+          return
+        }
+        e.preventDefault()
+        return
+      }
+      const overlay = st.selection?.kind === 'overlay' && st.overlays.find((o) => o.id === st.selection!.id)
+      if (!overlay) return
       if (e.key === 'Delete' || e.key === 'Backspace') st.removeOverlay(overlay.id)
       else if (nudge[e.key]) st.setOverlay(overlay.id, { x: overlay.x + nudge[e.key][0], y: overlay.y + nudge[e.key][1] })
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') st.duplicateOverlay(overlay.id)

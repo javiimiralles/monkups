@@ -206,9 +206,9 @@ export function buildLaptop(): DeviceMesh {
         tex.needsUpdate = true
       }
     },
-    setScreen(tex) {
+    setScreen(tex, framing) {
       current = tex
-      showScreen(screen, tex, SCREEN_W / SCREEN_H)
+      showScreen(screen, tex, SCREEN_W / SCREEN_H, framing)
     },
     dispose: () => disposeTree(group, current),
   }

@@ -114,7 +114,16 @@ const revokeBlob = (url: string | null | undefined) => {
 }
 
 const SETTINGS_KEYS = new Set<string>(Object.keys(DEFAULT_SETTINGS))
-const CONTINUOUS_SCREEN_KEYS = new Set(['dx', 'dy', 'scale', 'browserUrl', 'browserTitle'])
+const CONTINUOUS_SCREEN_KEYS = new Set([
+  'dx',
+  'dy',
+  'scale',
+  'browserUrl',
+  'browserTitle',
+  'mediaPosX',
+  'mediaPosY',
+  'mediaZoom',
+])
 const CONTINUOUS_OVERLAY_KEYS = new Set([
   'x',
   'y',

@@ -86,6 +86,48 @@ describe('applyTemplate', () => {
     expect(plainBrowser.screens[0].browserUrl).toBeUndefined()
     expect(plainBrowser.screens[0].browserTitle).toBeUndefined()
   })
+
+  it('applies template framing fields without leaking earlier framing into plain templates', () => {
+    const current = [
+      {
+        id: 'a',
+        deviceId: 'iphone-17-pro',
+        dx: 0,
+        dy: 0,
+        scale: 1,
+        angle: 'front' as const,
+        color: 'silver' as const,
+        mediaFit: 'contain' as const,
+        mediaPosX: 20,
+        mediaPosY: 80,
+        mediaZoom: 1.8,
+      },
+    ]
+    const framed = applyTemplate(
+      {
+        id: 'framed-demo',
+        name: 'Framed Demo',
+        settings: {
+          screens: [{ deviceId: 'phone-3d', mediaFit: 'contain', mediaPosX: 30, mediaPosY: 40, mediaZoom: 1.5 }],
+        },
+      },
+      current,
+    )
+    expect(framed.screens[0]).toMatchObject({
+      id: 'a',
+      deviceId: 'phone-3d',
+      mediaFit: 'contain',
+      mediaPosX: 30,
+      mediaPosY: 40,
+      mediaZoom: 1.5,
+    })
+
+    const plain = applyTemplate(TEMPLATES.find((t) => t.id === 'clean-gradient')!, current)
+    expect(plain.screens[0].mediaFit).toBeUndefined()
+    expect(plain.screens[0].mediaPosX).toBeUndefined()
+    expect(plain.screens[0].mediaPosY).toBeUndefined()
+    expect(plain.screens[0].mediaZoom).toBeUndefined()
+  })
 })
 
 describe('TEMPLATES', () => {
@@ -168,6 +210,38 @@ describe('restoreSettings', () => {
     expect(restored[0].browserTitle).toBe('Documentation')
     expect(restored[1].browserUrl).toBeUndefined()
     expect(restored[1].browserTitle).toBeUndefined()
+  })
+
+  it('restores saved media framing settings and leaves legacy screens without them unchanged', () => {
+    const saved = [
+      {
+        id: 'f1',
+        deviceId: 'iphone-17-pro',
+        dx: 0,
+        dy: 0,
+        scale: 1,
+        angle: 'front' as const,
+        color: 'silver' as const,
+        mediaFit: 'contain' as const,
+        mediaPosX: 25,
+        mediaPosY: 75,
+        mediaZoom: 2.2,
+      },
+      {
+        id: 'f2',
+        deviceId: 'macbook-pro-14',
+        dx: 0,
+        dy: 0,
+        scale: 1,
+        angle: 'front' as const,
+        color: 'silver' as const,
+      },
+    ]
+    const restored = restoreSettings({ screens: saved }).screens
+    expect(restored).toEqual(saved)
+    expect(restored[0]).toMatchObject({ mediaFit: 'contain', mediaPosX: 25, mediaPosY: 75, mediaZoom: 2.2 })
+    expect(restored[1].mediaFit).toBeUndefined()
+    expect(restored[1].mediaZoom).toBeUndefined()
   })
 })
 

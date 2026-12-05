@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { AnglePreset, DeviceColor, DeviceModel } from '../render3d/angles'
+import type { AnglePreset, DeviceColor, DeviceModel, ScreenFraming } from '../render3d/angles'
 import type { DeviceRenderer } from '../render3d/renderer'
 import { DISPLAY_RATIO, beforeCapture } from '../export/captureHooks'
 
@@ -9,6 +9,11 @@ type Props = {
   color: DeviceColor
   /** Blob URL of the screenshot shown on the device screen. */
   src?: string
+  /** Optional screenshot framing (fit, focal offset, zoom). */
+  mediaFit?: ScreenFraming['fit']
+  mediaPosX?: number
+  mediaPosY?: number
+  mediaZoom?: number
   /** Size in stage pixels; the canvas fills it. */
   width: number
   height: number
@@ -18,7 +23,7 @@ type Props = {
  * A realistic device drawn by three.js into a transparent canvas, so backgrounds, scenes and overlays
  * stay DOM layers. three.js loads on first use. Exports re-render it at their pixel ratio through `beforeCapture`.
  */
-export function Device3D({ model, angle, color, src, width, height }: Props) {
+export function Device3D({ model, angle, color, src, mediaFit, mediaPosX, mediaPosY, mediaZoom, width, height }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const live = useRef({
     renderer: null as DeviceRenderer | null,
@@ -27,8 +32,9 @@ export function Device3D({ model, angle, color, src, width, height }: Props) {
     rendererReady: Promise.resolve(),
     screenReady: Promise.resolve(),
   })
-  const opts = useRef({ model, angle, color, width, height })
-  opts.current = { model, angle, color, width, height }
+  const framing: ScreenFraming = { fit: mediaFit, posX: mediaPosX, posY: mediaPosY, zoom: mediaZoom }
+  const opts = useRef({ model, angle, color, framing, width, height })
+  opts.current = { model, angle, color, framing, width, height }
   const draw = () => {
     const l = live.current
     l.renderer?.render({ ...opts.current, screen: l.screen, pixelRatio: l.ratio })
@@ -81,7 +87,7 @@ export function Device3D({ model, angle, color, src, width, height }: Props) {
     }
   }, [src])
 
-  useEffect(draw, [model, angle, color, width, height])
+  useEffect(draw, [model, angle, color, mediaFit, mediaPosX, mediaPosY, mediaZoom, width, height])
 
   return <canvas ref={canvasRef} className="device-3d" style={{ width, height, display: 'block' }} />
 }

@@ -13,6 +13,7 @@ type Props = {
   frameStyle: FrameStyle
   browserUrl?: string
   browserTitle?: string
+  mediaFit?: 'cover' | 'contain'
   children: ReactNode
 }
 
@@ -26,8 +27,10 @@ export function DeviceFrame({
   frameStyle,
   browserUrl,
   browserTitle,
+  mediaFit,
   children,
 }: Props) {
+  const fitAttr = mediaFit === 'contain' ? 'contain' : undefined
   const box: CSSProperties = { width, height, fontSize: width / 100 }
   const drop: CSSProperties = shadow === 'none' ? {} : { filter: `drop-shadow(${shadow})` }
   const g = GEOMETRY
@@ -71,7 +74,9 @@ export function DeviceFrame({
               </div>
             </div>
           )}
-          <div className="screen">{children}</div>
+          <div className="screen" data-fit={fitAttr}>
+            {children}
+          </div>
         </div>,
       )
     }
@@ -80,7 +85,7 @@ export function DeviceFrame({
       const bezel = device.kind === 'phone' ? g.phoneBezel : g.tabletBezel
       return (
         <div className={`hardware ${device.kind}`} style={{ ...box, ...drop, padding: `${bezel}em` }}>
-          <div className="screen">
+          <div className="screen" data-fit={fitAttr}>
             {children}
             {device.kind === 'phone' && <div className="island" />}
           </div>
@@ -91,7 +96,7 @@ export function DeviceFrame({
       return (
         <div className="laptop" style={{ ...box, ...drop }}>
           <div className="lid" style={{ width: `${g.laptopLidWidth}em`, padding: `${g.laptopBezel}em` }}>
-            <div className="screen">
+            <div className="screen" data-fit={fitAttr}>
               {children}
               <div className="notch" />
             </div>
@@ -101,7 +106,7 @@ export function DeviceFrame({
       )
     default:
       return styled(
-        <div className="screenshot" style={{ borderRadius: radius }}>
+        <div className="screenshot" data-fit={fitAttr} style={{ borderRadius: radius }}>
           {children}
         </div>,
       )

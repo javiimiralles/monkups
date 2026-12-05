@@ -24,14 +24,14 @@ import {
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { HorizontalBlurShader } from 'three/addons/shaders/HorizontalBlurShader.js'
 import { VerticalBlurShader } from 'three/addons/shaders/VerticalBlurShader.js'
-import type { AnglePreset, DeviceColor, DeviceModel } from './angles'
+import type { AnglePreset, DeviceColor, DeviceModel, ScreenFraming } from './angles'
 import { applyFraming, framing, type Framing } from './fit'
 import { buildLaptop } from './laptop'
 import { buildPhone } from './phone'
 import { disposeTree, type DeviceMesh } from './shapes'
 
 export { projectedAspect } from './fit'
-export type { AnglePreset, DeviceColor, DeviceModel } from './angles'
+export type { AnglePreset, DeviceColor, DeviceModel, ScreenFraming } from './angles'
 
 export interface RenderOptions {
   model: DeviceModel
@@ -42,6 +42,8 @@ export interface RenderOptions {
    * in Chrome/ANGLE (measured in the T1 spike), while images and blob-decoded ImageBitmaps work.
    */
   screen: HTMLImageElement | ImageBitmap | null
+  /** Decoded screenshot framing (fit, focal offset, zoom). */
+  framing?: ScreenFraming
   /** CSS pixel size of the canvas; the caller sizes the canvas element itself. */
   width: number
   height: number
@@ -229,7 +231,9 @@ export function createDeviceRenderer(
           d.tex.anisotropy = 8
           d.tex.needsUpdate = true
         }
-        d.mesh.setScreen(d.tex)
+        d.mesh.setScreen(d.tex, opts.framing)
+      } else if (d.tex) {
+        d.mesh.setScreen(d.tex, opts.framing)
       }
 
       const f = framing(opts.model, opts.angle)

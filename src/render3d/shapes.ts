@@ -1,5 +1,6 @@
 import {
   BufferAttribute,
+  ClampToEdgeWrapping,
   ExtrudeGeometry,
   Group,
   Mesh,
@@ -10,7 +11,7 @@ import {
   Texture,
 } from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
-import { coverFit, type DeviceColor } from './angles'
+import { screenFit, type DeviceColor, type ScreenFraming } from './angles'
 
 /** A procedural device ready to add to a scene. */
 export interface DeviceMesh {
@@ -18,8 +19,8 @@ export interface DeviceMesh {
   /** Width / height of the screen panel. */
   screenAspect: number
   setColor(color: DeviceColor): void
-  /** Shows `tex` on the screen (cover fit), or a dark screen for null. The caller owns `tex`. */
-  setScreen(tex: Texture | null): void
+  /** Shows `tex` on the screen with optional framing, or a dark screen for null. The caller owns `tex`. */
+  setScreen(tex: Texture | null, framing?: ScreenFraming): void
   dispose(): void
 }
 
@@ -29,10 +30,11 @@ export const blackGlass = () =>
 
 /**
  * Screen surface: the screenshot is emitted unlit and without tone mapping so its colours stay exact,
- * while the clearcoat adds the glass reflections on top.
+ * while the clearcoat adds the glass reflections on top. Out-of-bounds UVs are masked to black so
+ * `contain` framing shows clean letterbox bars without edge smearing.
  */
-export const screenGlass = () =>
-  new MeshPhysicalMaterial({
+export const screenGlass = () => {
+  const mat = new MeshPhysicalMaterial({
     name: 'screen',
     color: 0x000000,
     emissive: 0x000000,
@@ -42,13 +44,37 @@ export const screenGlass = () =>
     envMapIntensity: 1,
     toneMapped: false,
   })
+  mat.customProgramCacheKey = () => 'screen-glass-clamped'
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#ifdef USE_EMISSIVEMAP
+        vec4 emissiveColor = texture2D( emissiveMap, vEmissiveMapUv );
+        #ifdef DECODE_VIDEO_TEXTURE_EMISSIVE
+          emissiveColor = sRGBTransferEOTF( emissiveColor );
+        #endif
+        float screenInBounds = step( -0.0005, vEmissiveMapUv.x ) * step( vEmissiveMapUv.x, 1.0005 )
+          * step( -0.0005, vEmissiveMapUv.y ) * step( vEmissiveMapUv.y, 1.0005 );
+        totalEmissiveRadiance *= emissiveColor.rgb * screenInBounds;
+      #endif`,
+    )
+  }
+  return mat
+}
 
-/** Points `screen` at `tex` (cover fit to `aspect`), or turns it off for null. */
-export function showScreen(screen: MeshPhysicalMaterial, tex: Texture | null, aspect: number) {
-  if (tex) fitScreen(tex, aspect)
-  screen.emissiveMap = tex
-  screen.emissive.setHex(tex ? 0xffffff : 0x000000)
-  screen.needsUpdate = true
+/** Points `screen` at `tex` (framed to `aspect`), or turns it off for null. */
+export function showScreen(
+  screen: MeshPhysicalMaterial,
+  tex: Texture | null,
+  aspect: number,
+  framing?: ScreenFraming,
+) {
+  if (tex) fitScreen(tex, aspect, framing)
+  if (screen.emissiveMap !== tex) {
+    screen.emissiveMap = tex
+    screen.emissive.setHex(tex ? 0xffffff : 0x000000)
+    screen.needsUpdate = true
+  }
 }
 
 /** Disposes every geometry and material (and their textures) under `root`, except `keep`. */
@@ -120,10 +146,12 @@ export function roundedSlab(w: number, h: number, r: number, depth: number, edge
   return smooth
 }
 
-/** Fits a screen texture to a screen of `aspect` like CSS `object-fit: cover`. */
-export function fitScreen(tex: Texture, aspect: number) {
+/** Fits a screen texture to a screen of `aspect` with the requested framing. */
+export function fitScreen(tex: Texture, aspect: number, framing?: ScreenFraming) {
   const img = tex.image as { width: number; height: number }
-  const { repeat, offset } = coverFit(img.width / img.height, aspect)
+  const { repeat, offset } = screenFit(img.width / img.height, aspect, framing)
+  tex.wrapS = ClampToEdgeWrapping
+  tex.wrapT = ClampToEdgeWrapping
   tex.repeat.set(repeat[0], repeat[1])
   tex.offset.set(offset[0], offset[1])
 }
