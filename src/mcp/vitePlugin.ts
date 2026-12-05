@@ -3,13 +3,27 @@
  * Monkups tab over Vite's HMR socket and answered by src/mcp/bridge.ts, where the design state lives.
  * Vite's own host check and localhost-only CORS keep other web pages from calling it.
  */
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node'
 import { McpServer } from '@modelcontextprotocol/server'
 import type { Plugin, ViteDevServer } from 'vite'
 import { DesignPatchSchema } from '../domain/designPatch.ts'
-import type { BridgeRequest, BridgeResponse, BridgeTool } from './bridge.ts'
+import type { BridgeRequest, BridgeResponse, BridgeTool, ExportImageResult } from './bridge.ts'
+import { resolveSafeOutputPath } from './nodePaths.ts'
+import { ApplyTemplateSchema, ExportImageSchema, LoadProjectSchema, SaveProjectSchema } from './schemas.ts'
 
-const TIMEOUT_MS = 10_000
+const DEFAULT_TIMEOUT_MS = 10_000
+const EXPORT_TIMEOUT_MS = 30_000
+
+function base64ToBytes(base64: string): Uint8Array {
+  const binary = atob(base64)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return bytes
+}
 
 function createBrowserLink(server: ViteDevServer) {
   const pending = new Map<string, (r: BridgeResponse) => void>()
@@ -18,13 +32,13 @@ function createBrowserLink(server: ViteDevServer) {
     pending.get(response.id)?.(response)
     pending.delete(response.id)
   })
-  return (tool: BridgeTool, args?: unknown) =>
+  return (tool: BridgeTool, args?: unknown, timeoutMs = DEFAULT_TIMEOUT_MS) =>
     new Promise<unknown>((resolve, reject) => {
       const id = crypto.randomUUID()
       const timer = setTimeout(() => {
         pending.delete(id)
         reject(new Error(`Monkups did not answer. Open ${server.resolvedUrls?.local[0] ?? 'the dev server'} in a browser.`))
-      }, TIMEOUT_MS)
+      }, timeoutMs)
       pending.set(id, (r) => {
         clearTimeout(timer)
         if (r.ok) resolve(r.result)
@@ -34,7 +48,7 @@ function createBrowserLink(server: ViteDevServer) {
     })
 }
 
-function createMcpServer(ask: ReturnType<typeof createBrowserLink>) {
+function createMcpServer(ask: ReturnType<typeof createBrowserLink>, rootDir: string) {
   const mcp = new McpServer({ name: 'monkups', version: '0.1.0' })
   const json = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }] })
 
@@ -60,6 +74,79 @@ function createMcpServer(ask: ReturnType<typeof createBrowserLink>) {
     { description: 'PNG render of the current design, to check how it looks.' },
     async () => ({ content: [{ type: 'image' as const, data: (await ask('get_preview')) as string, mimeType: 'image/png' }] }),
   )
+  mcp.registerTool(
+    'list_templates',
+    {
+      description:
+        'List built-in and saved custom templates with their id, name, source, aspect ratio, screen count, and device ids. Call before apply_template.',
+    },
+    async () => json(await ask('list_templates')),
+  )
+  mcp.registerTool(
+    'apply_template',
+    {
+      description:
+        'Apply a built-in or saved custom template by id to the open design while preserving current screen media and undo history. Returns template metadata and the resulting design.',
+      inputSchema: ApplyTemplateSchema,
+    },
+    async (args) => json(await ask('apply_template', args)),
+  )
+  mcp.registerTool(
+    'list_projects',
+    {
+      description:
+        'List locally saved Monkups projects from browser storage, sorted newest-first, returning metadata (id, name, updatedAt, ratio, screenCount).',
+    },
+    async () => json(await ask('list_projects')),
+  )
+  mcp.registerTool(
+    'load_project',
+    {
+      description:
+        'Load a locally saved Monkups project by id into the open editor, replacing the current design and media. Returns project metadata and the loaded design.',
+      inputSchema: LoadProjectSchema,
+    },
+    async (args) => json(await ask('load_project', args)),
+  )
+  mcp.registerTool(
+    'save_project',
+    {
+      description:
+        'Save the current Monkups design to local browser storage. Overwrites the open project by default, or creates a new project when saveAsNew is true or no project is open.',
+      inputSchema: SaveProjectSchema,
+    },
+    async (args) => json(await ask('save_project', args)),
+  )
+  mcp.registerTool(
+    'export_image',
+    {
+      description:
+        'Render and export the current Monkups stage as PNG, JPEG, or WebP at 1x or 2x scale. Optionally triggers a browser download or writes the image to a workspace-relative outputPath. Returns both image metadata and the rendered image.',
+      inputSchema: ExportImageSchema,
+    },
+    async (args) => {
+      const savedPath = args.outputPath ? resolveSafeOutputPath(rootDir, args.outputPath) : undefined
+      const result = (await ask('export_image', args, EXPORT_TIMEOUT_MS)) as ExportImageResult
+      if (savedPath) {
+        await mkdir(dirname(savedPath), { recursive: true })
+        await writeFile(savedPath, base64ToBytes(result.base64))
+      }
+      const metadata = {
+        filename: result.filename,
+        mimeType: result.mimeType,
+        width: result.width,
+        height: result.height,
+        bytes: result.bytes,
+        ...(savedPath ? { savedPath } : {}),
+      }
+      return {
+        content: [
+          { type: 'text' as const, text: JSON.stringify(metadata, null, 2) },
+          { type: 'image' as const, data: result.base64, mimeType: result.mimeType },
+        ],
+      }
+    },
+  )
   return mcp
 }
 
@@ -75,7 +162,7 @@ export function monkupsMcp(): Plugin {
         server.middlewares.use(`/.well-known/${path}`, (_req, res) => void res.writeHead(404).end())
       server.middlewares.use('/mcp', async (req, res) => {
         // Stateless: a server and transport per request, as the SDK recommends without sessions.
-        const mcp = createMcpServer(ask)
+        const mcp = createMcpServer(ask, server.config.root)
         const transport = new NodeStreamableHTTPServerTransport({ sessionIdGenerator: undefined })
         res.on('close', () => void mcp.close())
         try {

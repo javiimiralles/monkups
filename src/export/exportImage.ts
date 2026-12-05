@@ -15,14 +15,26 @@ export function saveBlob(blob: Blob, extension: string, projectName?: string | n
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
-export async function downloadImage(
-  node: HTMLElement,
-  format: 'png' | 'jpeg' | 'webp',
-  scale: number,
-  projectName?: string | null,
-) {
+export type ImageExportFormat = 'png' | 'jpeg' | 'webp'
+
+export type RenderedImage = {
+  base64: string
+  mimeType: 'image/png' | 'image/jpeg' | 'image/webp'
+  width: number
+  height: number
+  bytes: number
+  blob: Blob
+}
+
+function mimeTypeFor(format: ImageExportFormat): RenderedImage['mimeType'] {
+  if (format === 'png') return 'image/png'
+  if (format === 'webp') return 'image/webp'
+  return 'image/jpeg'
+}
+
+function captureImageBlob(node: HTMLElement, format: ImageExportFormat, scale: number): Promise<Blob> {
   // JPEG has no alpha: flatten a transparent background onto white. PNG and WebP preserve transparency.
-  const blob = await withCapture(scale, () => {
+  return withCapture(scale, () => {
     const base = { scale, ...fullSize(node), filter: captureFilter }
     if (format === 'png') return domToBlob(node, { ...base, type: 'image/png' })
     if (format === 'webp') return domToBlob(node, { ...base, type: 'image/webp', quality: 0.92 })
@@ -33,6 +45,42 @@ export async function downloadImage(
       backgroundColor: '#ffffff',
     })
   })
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  const CHUNK = 0x8000
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK))
+  }
+  return btoa(binary)
+}
+
+export async function renderImageBase64(
+  node: HTMLElement,
+  format: ImageExportFormat,
+  scale: 1 | 2,
+): Promise<RenderedImage> {
+  const { width, height } = fullSize(node)
+  const blob = await captureImageBlob(node, format, scale)
+  const base64 = bytesToBase64(new Uint8Array(await blob.arrayBuffer()))
+  return {
+    base64,
+    mimeType: mimeTypeFor(format),
+    width: Math.round(width * scale),
+    height: Math.round(height * scale),
+    bytes: blob.size,
+    blob,
+  }
+}
+
+export async function downloadImage(
+  node: HTMLElement,
+  format: ImageExportFormat,
+  scale: number,
+  projectName?: string | null,
+) {
+  const blob = await captureImageBlob(node, format, scale)
   saveBlob(blob, format === 'jpeg' ? 'jpg' : format, projectName)
 }
 
