@@ -1,4 +1,13 @@
 import { create } from 'zustand'
+import {
+  clearHistory,
+  collectHistoryBlobUrls,
+  createHistory,
+  pushHistory,
+  redoHistory,
+  undoHistory,
+  type History,
+} from '../domain/history'
 import { newOverlay, type Overlay } from '../domain/overlays'
 import {
   DEFAULT_SETTINGS,
@@ -38,7 +47,11 @@ type Actions =
   | 'cancelEditing'
   | 'openProject'
   | 'newProject'
+  | 'undo'
+  | 'redo'
   | 'set'
+
+type HistoryFields = 'past' | 'future' | 'canUndo' | 'canRedo'
 
 export type ScreenMedia = { url: string; size: MediaSize }
 export type Selection = { kind: 'screen' | 'overlay'; id: string } | null
@@ -60,6 +73,12 @@ type EditorState = Settings & {
   playhead: number | null
   exportFormat: ExportFormat
   exportScale: 1 | 2
+  /** Previous design snapshots available for undo (oldest to newest). */
+  past: Settings[]
+  /** Undone design snapshots available for redo (oldest to newest). */
+  future: Settings[]
+  canUndo: boolean
+  canRedo: boolean
   /** Fills the selected screen if empty, then appends screens up to the limit; returns how many images were refused. */
   addScreens: (files: File[]) => number
   replaceScreenMedia: (id: string, file: File) => void
@@ -83,34 +102,172 @@ type EditorState = Settings & {
   cancelEditing: () => void
   openProject: (record: ProjectRecord) => void
   newProject: () => void
-  set: (patch: Partial<Omit<EditorState, Actions>>) => void
+  undo: () => void
+  redo: () => void
+  set: (patch: Partial<Omit<EditorState, Actions | HistoryFields>>) => void
 }
 
 const revokeBlob = (url: string | null | undefined) => {
   if (url?.startsWith('blob:')) URL.revokeObjectURL(url)
 }
 
-const logoUrls = (overlays: Overlay[]) => new Set(overlays.flatMap((o) => (o.kind === 'logo' ? [o.src] : [])))
+const SETTINGS_KEYS = new Set<string>(Object.keys(DEFAULT_SETTINGS))
+const CONTINUOUS_SCREEN_KEYS = new Set(['dx', 'dy', 'scale'])
+const CONTINUOUS_OVERLAY_KEYS = new Set([
+  'x',
+  'y',
+  'width',
+  'rotation',
+  'opacity',
+  'size',
+  'lineHeight',
+  'letterSpacing',
+  'color',
+  'fill',
+  'radius',
+  'padX',
+  'padY',
+  'border',
+  'text',
+])
+
+const hasSettingsPatch = (patch: Partial<EditorState>) => Object.keys(patch).some((k) => SETTINGS_KEYS.has(k))
+
+const coalesceKeyForSet = (before: Settings, patch: Partial<EditorState>): string | null => {
+  const keys = Object.keys(patch).filter((k) => SETTINGS_KEYS.has(k)) as (keyof Settings)[]
+  if (keys.length !== 1) return null
+  const key = keys[0]
+  switch (key) {
+    case 'radius':
+    case 'rotation':
+      return `set:${key}`
+    case 'shadow':
+      return patch.shadow && patch.shadow.mode === before.shadow.mode ? 'set:shadow' : null
+    case 'layout':
+      return patch.layout && patch.layout.preset === before.layout.preset ? 'set:layout' : null
+    case 'scene':
+      return patch.scene && patch.scene.kind === before.scene.kind ? 'set:scene' : null
+    case 'watermark':
+      return patch.watermark && patch.watermark.position === before.watermark.position ? 'set:watermark' : null
+    case 'background':
+      return patch.background && patch.background.kind === before.background.kind
+        ? `set:background:${patch.background.kind}`
+        : null
+    case 'animation':
+      return patch.animation && patch.animation.preset === before.animation.preset ? 'set:animation' : null
+    default:
+      return null
+  }
+}
+
+const coalesceKeyForScreen = (id: string, patch: Partial<Omit<ScreenSettings, 'id'>>): string | null => {
+  const keys = Object.keys(patch).sort()
+  if (!keys.length || !keys.every((k) => CONTINUOUS_SCREEN_KEYS.has(k))) return null
+  return `screen:${id}:${keys.join(',')}`
+}
+
+const coalesceKeyForOverlay = (id: string, patch: OverlayPatch): string | null => {
+  const keys = Object.keys(patch).sort()
+  if (!keys.length || !keys.every((k) => CONTINUOUS_OVERLAY_KEYS.has(k))) return null
+  return `overlay:${id}:${keys.join(',')}`
+}
+
+const sanitizeSelection = (selection: Selection, settings: Settings): Selection => {
+  if (!selection) return null
+  if (selection.kind === 'screen') {
+    if (settings.screens.some((s) => s.id === selection.id)) return selection
+    return settings.screens[0] ? { kind: 'screen', id: settings.screens[0].id } : null
+  }
+  return settings.overlays.some((o) => o.id === selection.id) ? selection : null
+}
 
 /** The id of the selected screen, if a screen is selected. */
 export const selectedScreenId = (selection: Selection) => (selection?.kind === 'screen' ? selection.id : undefined)
 
+type SetStateOptions = {
+  record?: boolean
+  coalesceKey?: string | null
+  resetHistory?: boolean
+}
+
 export const useEditor = create<EditorState>((rawSet, get) => {
-  // Every update goes through here to keep two rules: video formats only make sense while something moves,
-  // and a logo URL is released once no overlay uses it (removed, replaced by a template or another project).
-  const setState = (patch: Partial<EditorState>) => {
-    const before = logoUrls(get().overlays)
-    rawSet(patch)
-    const after = logoUrls(get().overlays)
-    before.forEach((url) => after.has(url) || revokeBlob(url))
-    const { animation, exportFormat } = get()
-    if (animation.preset === 'none' && isVideoFormat(exportFormat)) rawSet({ exportFormat: 'png' })
+  let history: History<Settings> = createHistory<Settings>()
+
+  const historyFields = (h: History<Settings>) => ({
+    past: [...h.past],
+    future: [...h.future],
+    canUndo: h.past.length > 0,
+    canRedo: h.future.length > 0,
+  })
+
+  // Every update goes through here to keep three rules:
+  // 1) design changes record into undo/redo history unless skipped or cleared,
+  // 2) video formats only make sense while something moves,
+  // 3) logo and background blob URLs are released only once no snapshot in past, present, or future references them.
+  const setState = (patch: Partial<EditorState>, options: SetStateOptions = {}) => {
+    const prev = get()
+    const beforeSettings = pickSettings(prev)
+    const beforeUrls = collectHistoryBlobUrls(history.past, beforeSettings, history.future)
+
+    const merged = { ...prev, ...patch } as EditorState
+    const afterSettings = pickSettings(merged)
+
+    let historyPatch: Partial<EditorState> = {}
+    if (options.resetHistory) {
+      history = clearHistory<Settings>()
+      historyPatch = historyFields(history)
+    } else if (options.record && hasSettingsPatch(patch)) {
+      const nextHistory = pushHistory(history, beforeSettings, {
+        next: afterSettings,
+        coalesceKey: options.coalesceKey ?? null,
+      })
+      if (nextHistory !== history) {
+        history = nextHistory
+        historyPatch = historyFields(history)
+      }
+    }
+
+    const formatPatch: Partial<EditorState> =
+      afterSettings.animation.preset === 'none' && isVideoFormat(merged.exportFormat)
+        ? { exportFormat: 'png' }
+        : {}
+
+    rawSet({ ...patch, ...historyPatch, ...formatPatch })
+
+    const afterUrls = collectHistoryBlobUrls(history.past, afterSettings, history.future)
+    beforeUrls.forEach((url) => afterUrls.has(url) || revokeBlob(url))
   }
 
-  const releaseUrls = () => {
-    const { media, background } = get()
+  const applyHistoryStep = (direction: 'undo' | 'redo') => {
+    const prev = get()
+    const currentSettings = pickSettings(prev)
+    const step = direction === 'undo' ? undoHistory(history, currentSettings) : redoHistory(history, currentSettings)
+    if (!step.snapshot) return
+
+    const beforeUrls = collectHistoryBlobUrls(history.past, currentSettings, history.future)
+    history = step.history
+
+    const restored = step.snapshot
+    const formatPatch: Partial<EditorState> =
+      restored.animation.preset === 'none' && isVideoFormat(prev.exportFormat)
+        ? { exportFormat: 'png' }
+        : {}
+
+    rawSet({
+      ...restored,
+      ...historyFields(history),
+      ...formatPatch,
+      selection: sanitizeSelection(prev.selection, restored),
+      editing: null,
+    })
+
+    const afterUrls = collectHistoryBlobUrls(history.past, restored, history.future)
+    beforeUrls.forEach((url) => afterUrls.has(url) || revokeBlob(url))
+  }
+
+  const releaseMediaUrls = () => {
+    const { media } = get()
     Object.values(media).forEach((m) => revokeBlob(m.url))
-    if (background.kind === 'image') revokeBlob(background.url)
   }
 
   // Images are placed by their aspect, so they are only used once their dimensions are known.
@@ -135,7 +292,7 @@ export const useEditor = create<EditorState>((rawSet, get) => {
     })
 
   const addOverlays = (overlay: Overlay) =>
-    setState({ overlays: [...get().overlays, overlay], selection: { kind: 'overlay', id: overlay.id } })
+    setState({ overlays: [...get().overlays, overlay], selection: { kind: 'overlay', id: overlay.id } }, { record: true })
 
   const empty = {
     media: {},
@@ -147,6 +304,7 @@ export const useEditor = create<EditorState>((rawSet, get) => {
   return {
     ...DEFAULT_SETTINGS,
     ...empty,
+    ...historyFields(history),
     project: null,
     playhead: null,
     exportFormat: 'png',
@@ -168,11 +326,14 @@ export const useEditor = create<EditorState>((rawSet, get) => {
         targets.push(screen.id)
       }
       const refused = images.length - targets.length
-      setState({
-        screens: [...screens, ...added],
-        selection: targets[0] ? { kind: 'screen', id: targets[0] } : selection,
-        notice: refused ? `Up to ${MAX_SCREENS} screens fit on one canvas; ${refused} image${refused > 1 ? 's were' : ' was'} not added.` : '',
-      })
+      setState(
+        {
+          screens: [...screens, ...added],
+          selection: targets[0] ? { kind: 'screen', id: targets[0] } : selection,
+          notice: refused ? `Up to ${MAX_SCREENS} screens fit on one canvas; ${refused} image${refused > 1 ? 's were' : ' was'} not added.` : '',
+        },
+        { record: true },
+      )
       targets.forEach((id, i) => loadMedia(id, images[i]))
       return refused
     },
@@ -187,14 +348,17 @@ export const useEditor = create<EditorState>((rawSet, get) => {
       if (screens.length === 1) return setState({ media: rest })
       const index = screens.findIndex((s) => s.id === id)
       const remaining = screens.filter((s) => s.id !== id)
-      setState({
-        screens: remaining,
-        media: rest,
-        selection:
-          selectedScreenId(selection) === id
-            ? { kind: 'screen', id: remaining[Math.min(index, remaining.length - 1)].id }
-            : selection,
-      })
+      setState(
+        {
+          screens: remaining,
+          media: rest,
+          selection:
+            selectedScreenId(selection) === id
+              ? { kind: 'screen', id: remaining[Math.min(index, remaining.length - 1)].id }
+              : selection,
+        },
+        { record: true },
+      )
     },
     moveScreen: (id, step) => {
       const screens = [...get().screens]
@@ -202,14 +366,16 @@ export const useEditor = create<EditorState>((rawSet, get) => {
       const j = i + step
       if (i < 0 || j < 0 || j >= screens.length) return
       ;[screens[i], screens[j]] = [screens[j], screens[i]]
-      setState({ screens })
+      setState({ screens }, { record: true })
     },
-    setScreen: (id, patch) => setState({ screens: get().screens.map((s) => (s.id === id ? { ...s, ...patch } : s)) }),
+    setScreen: (id, patch) =>
+      setState(
+        { screens: get().screens.map((s) => (s.id === id ? { ...s, ...patch } : s)) },
+        { record: true, coalesceKey: coalesceKeyForScreen(id, patch) },
+      ),
     setBackgroundImage: (file) => {
       if (!file.type.startsWith('image/')) return
-      const previous = get().background
-      if (previous.kind === 'image') revokeBlob(previous.url)
-      setState({ background: { kind: 'image', url: URL.createObjectURL(file), blur: 0 } })
+      setState({ background: { kind: 'image', url: URL.createObjectURL(file), blur: 0 } }, { record: true })
     },
     addOverlay: (kind) => {
       const overlay = newOverlay(kind)
@@ -227,19 +393,28 @@ export const useEditor = create<EditorState>((rawSet, get) => {
       if (!file.type.startsWith('image/')) return
       loadImage(file, (src, size) => {
         if (!get().overlays.some((o) => o.id === id)) return false
-        get().setOverlay(id, { src, size })
+        setState(
+          { overlays: get().overlays.map((o) => (o.id === id ? ({ ...o, src, size } as Overlay) : o)) },
+          { record: true },
+        )
         return true
       })
     },
     setOverlay: (id, patch) =>
-      setState({ overlays: get().overlays.map((o) => (o.id === id ? ({ ...o, ...patch } as Overlay) : o)) }),
+      setState(
+        { overlays: get().overlays.map((o) => (o.id === id ? ({ ...o, ...patch } as Overlay) : o)) },
+        { record: true, coalesceKey: coalesceKeyForOverlay(id, patch) },
+      ),
     removeOverlay: (id) => {
       const { overlays, selection, editing } = get()
-      setState({
-        overlays: overlays.filter((o) => o.id !== id),
-        selection: selection?.id === id ? null : selection,
-        editing: editing === id ? null : editing,
-      })
+      setState(
+        {
+          overlays: overlays.filter((o) => o.id !== id),
+          selection: selection?.id === id ? null : selection,
+          editing: editing === id ? null : editing,
+        },
+        { record: true },
+      )
     },
     duplicateOverlay: (id) => {
       const source = get().overlays.find((o) => o.id === id)
@@ -255,7 +430,7 @@ export const useEditor = create<EditorState>((rawSet, get) => {
       const j = i + step
       if (i < 0 || j < 0 || j >= overlays.length) return
       ;[overlays[i], overlays[j]] = [overlays[j], overlays[i]]
-      setState({ overlays })
+      setState({ overlays }, { record: true })
     },
     startEditing: (id) => {
       const overlay = get().overlays.find((o) => o.id === id)
@@ -264,11 +439,11 @@ export const useEditor = create<EditorState>((rawSet, get) => {
     // Only the overlay being edited can be committed, so a blur after Escape changes nothing.
     commitEditing: (id, text) => {
       if (get().editing !== id) return
-      setState({ editing: null, overlays: get().overlays.map((o) => (o.id === id ? { ...o, text } : o)) })
+      setState({ editing: null, overlays: get().overlays.map((o) => (o.id === id ? { ...o, text } : o)) }, { record: true })
     },
     cancelEditing: () => setState({ editing: null }),
     openProject: (record) => {
-      releaseUrls()
+      releaseMediaUrls()
       const settings = restoreSettings(record.settings)
       const background =
         record.backgroundImage && settings.background.kind === 'image'
@@ -285,22 +460,27 @@ export const useEditor = create<EditorState>((rawSet, get) => {
       const overlays = settings.overlays.map((o) =>
         o.kind === 'logo' ? { ...o, src: images[o.id] ? URL.createObjectURL(images[o.id]) : '' } : o,
       )
-      setState({
-        ...settings,
-        background,
-        media,
-        overlays,
-        selection: { kind: 'screen', id: settings.screens[0].id },
-        editing: null,
-        notice: '',
-        project: { id: record.id, name: record.name },
-      })
+      setState(
+        {
+          ...settings,
+          background,
+          media,
+          overlays,
+          selection: { kind: 'screen', id: settings.screens[0].id },
+          editing: null,
+          notice: '',
+          project: { id: record.id, name: record.name },
+        },
+        { resetHistory: true },
+      )
     },
     newProject: () => {
-      releaseUrls()
-      setState({ ...DEFAULT_SETTINGS, ...empty, project: null })
+      releaseMediaUrls()
+      setState({ ...DEFAULT_SETTINGS, ...empty, project: null }, { resetHistory: true })
     },
-    set: (patch) => setState(patch),
+    undo: () => applyHistoryStep('undo'),
+    redo: () => applyHistoryStep('redo'),
+    set: (patch) => setState(patch, { record: true, coalesceKey: coalesceKeyForSet(pickSettings(get()), patch) }),
   }
 })
 

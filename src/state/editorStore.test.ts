@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { applyDesignPatch } from '../domain/designPatch'
+import { COALESCE_WINDOW_MS, MAX_HISTORY } from '../domain/history'
 import { newOverlay, type Overlay } from '../domain/overlays'
-import { DEFAULT_SETTINGS } from '../domain/project'
+import { DEFAULT_SETTINGS, pickSettings } from '../domain/project'
 import { MAX_SCREENS, toRecord, useEditor } from './editorStore'
 
 const animated = { ...DEFAULT_SETTINGS.animation, preset: 'zoom-in' as const }
@@ -204,7 +206,7 @@ describe('overlays', () => {
     expect(state().selection).toBeNull()
   })
 
-  it('revokes a logo URL only once no overlay uses it', async () => {
+  it('revokes a logo URL only once no overlay or history snapshot uses it', async () => {
     const revoke = vi.spyOn(URL, 'revokeObjectURL')
     state().addLogo(png())
     await flush()
@@ -213,10 +215,15 @@ describe('overlays', () => {
     state().removeOverlay(logo.id)
     expect(revoke).not.toHaveBeenCalledWith(logo.src)
     state().removeOverlay(copy)
+    // Undo still references the removed copy, so its blob URL stays alive until history is cleared.
+    expect(revoke).not.toHaveBeenCalledWith(logo.src)
+    state().undo()
+    expect(logoOf(state().overlays[0])?.src).toBe(logo.src)
+    state().newProject()
     expect(revoke).toHaveBeenCalledWith(logo.src)
   })
 
-  it('replaces a logo image and releases the old one', async () => {
+  it('replaces a logo image and releases the old one once it leaves history', async () => {
     const revoke = vi.spyOn(URL, 'revokeObjectURL')
     state().addLogo(png())
     await flush()
@@ -226,6 +233,15 @@ describe('overlays', () => {
     const after = logoOf(state().overlays[0])!
     expect(after.id).toBe(before.id)
     expect(after.src).not.toBe(before.src)
+    // Old logo remains undoable until cleared from history.
+    expect(revoke).not.toHaveBeenCalledWith(before.src)
+    state().undo()
+    expect(logoOf(state().overlays[0])?.src).toBe(before.src)
+    // A new edit drops `after` from future and revokes its URL; `before` stays alive as present.
+    state().set({ ratio: '16:9' })
+    expect(revoke).toHaveBeenCalledWith(after.src)
+    expect(revoke).not.toHaveBeenCalledWith(before.src)
+    state().newProject()
     expect(revoke).toHaveBeenCalledWith(before.src)
   })
 
@@ -284,5 +300,279 @@ describe('overlays', () => {
     const media = state().media
     state().set({ overlays: [newOverlay('button')] })
     expect(state().media).toBe(media)
+  })
+})
+
+describe('undo and redo', () => {
+  beforeEach(() => {
+    vi.stubGlobal('Image', FakeImage)
+    state().newProject()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('starts empty and treats undo/redo as no-ops when stacks are empty', () => {
+    expect(state().canUndo).toBe(false)
+    expect(state().canRedo).toBe(false)
+    expect(state().past).toEqual([])
+    expect(state().future).toEqual([])
+    state().undo()
+    state().redo()
+    expect(state().ratio).toBe(DEFAULT_SETTINGS.ratio)
+  })
+
+  it('undoes and redoes design settings and clears future on a new edit', () => {
+    state().set({ ratio: '16:9' })
+    state().set({ frameStyle: 'border' })
+    expect(state().canUndo).toBe(true)
+    expect(state().canRedo).toBe(false)
+    expect(state().past).toHaveLength(2)
+
+    state().undo()
+    expect(state().frameStyle).toBe(DEFAULT_SETTINGS.frameStyle)
+    expect(state().ratio).toBe('16:9')
+    expect(state().canRedo).toBe(true)
+
+    state().undo()
+    expect(state().ratio).toBe(DEFAULT_SETTINGS.ratio)
+    expect(state().canUndo).toBe(false)
+
+    state().redo()
+    expect(state().ratio).toBe('16:9')
+    expect(state().canUndo).toBe(true)
+
+    // A new design change clears the redo stack.
+    state().set({ ratio: '1:1' })
+    expect(state().canRedo).toBe(false)
+    expect(state().future).toEqual([])
+  })
+
+  it('ignores ephemeral-only updates without recording history or clearing future', () => {
+    state().set({ ratio: '16:9' })
+    state().undo()
+    expect(state().canRedo).toBe(true)
+
+    state().set({ selection: null })
+    state().set({ notice: 'heads up' })
+    state().set({ playhead: 0.5 })
+    state().set({ exportFormat: 'jpeg', exportScale: 2 })
+    state().set({ project: { id: 'p1', name: 'Demo' } })
+
+    expect(state().canUndo).toBe(false)
+    expect(state().canRedo).toBe(true)
+    expect(state().future).toHaveLength(1)
+  })
+
+  it('skips no-op design updates', () => {
+    state().set({ ratio: DEFAULT_SETTINGS.ratio })
+    expect(state().canUndo).toBe(false)
+    const id = state().addOverlay('text')
+    const initialText = (state().overlays[0] as { text: string }).text
+    const pastBefore = state().past.length
+    state().startEditing(id)
+    state().commitEditing(id, initialText)
+    expect(state().past).toHaveLength(pastBefore)
+  })
+
+  it('undoes and redoes overlay edits, inline commits, duplicates, reorders, and removals', () => {
+    const id = state().addOverlay('text')
+    state().startEditing(id)
+    state().commitEditing(id, 'Launch day')
+    const copyId = state().duplicateOverlay(id)!
+    state().moveOverlay(copyId, -1)
+    state().removeOverlay(id)
+
+    expect(state().overlays.map((o) => o.id)).toEqual([copyId])
+
+    state().undo()
+    expect(state().overlays.map((o) => o.id)).toEqual([copyId, id])
+
+    state().undo()
+    expect(state().overlays.map((o) => o.id)).toEqual([id, copyId])
+
+    state().undo()
+    expect(state().overlays.map((o) => o.id)).toEqual([id])
+
+    state().undo()
+    expect((state().overlays[0] as { text: string }).text).toBe('Your headline')
+
+    state().undo()
+    expect(state().overlays).toEqual([])
+    expect(state().selection).toBeNull()
+
+    state().redo()
+    expect(state().overlays.map((o) => o.id)).toEqual([id])
+  })
+
+  it('undoes and redoes screen additions, updates, reorders, and removals', async () => {
+    state().addScreens([png(), png()])
+    await flush()
+    const [a, b] = state().screens.map((s) => s.id)
+    state().setScreen(b, { deviceId: 'iphone-17-pro' })
+    state().moveScreen(a, 1)
+    state().removeScreen(a)
+
+    expect(state().screens.map((s) => s.id)).toEqual([b])
+
+    state().undo()
+    expect(state().screens.map((s) => s.id)).toEqual([b, a])
+
+    state().undo()
+    expect(state().screens.map((s) => s.id)).toEqual([a, b])
+
+    state().undo()
+    expect(state().screens[1].deviceId).toBe(DEFAULT_SETTINGS.screens[0].deviceId)
+
+    state().undo()
+    expect(state().screens.map((s) => s.id)).toEqual([a])
+  })
+
+  it('sanitizes selection and cancels active editing on undo and redo', async () => {
+    const id = state().addOverlay('text')
+    state().startEditing(id)
+    expect(state().editing).toBe(id)
+    expect(state().selection).toEqual({ kind: 'overlay', id })
+
+    state().undo()
+    expect(state().editing).toBeNull()
+    expect(state().selection).toBeNull()
+
+    state().addScreens([png(), png()])
+    await flush()
+    const [first, second] = state().screens.map((s) => s.id)
+    state().set({ selection: { kind: 'screen', id: second } })
+    state().undo()
+    expect(state().screens.map((s) => s.id)).toEqual([first])
+    expect(state().selection).toEqual({ kind: 'screen', id: first })
+  })
+
+  it('falls back to PNG export format when undoing removes animation', () => {
+    state().set({ animation: animated, exportFormat: 'mp4' })
+    expect(state().exportFormat).toBe('mp4')
+    state().undo()
+    expect(state().animation.preset).toBe('none')
+    expect(state().exportFormat).toBe('png')
+  })
+
+  it('coalesces rapid slider and nudge updates within 400ms and separates them after the window', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1000)
+
+    state().set({ radius: 25 })
+    vi.advanceTimersByTime(100)
+    state().set({ radius: 35 })
+    vi.advanceTimersByTime(100)
+    state().set({ radius: 45 })
+    expect(state().past).toHaveLength(1)
+
+    vi.advanceTimersByTime(COALESCE_WINDOW_MS + 50)
+    state().set({ radius: 60 })
+    expect(state().past).toHaveLength(2)
+
+    state().undo()
+    expect(state().radius).toBe(45)
+    state().undo()
+    expect(state().radius).toBe(DEFAULT_SETTINGS.radius)
+
+    const id = state().addOverlay('text')
+    const startX = state().overlays[0].x
+    vi.advanceTimersByTime(500)
+    state().setOverlay(id, { x: startX + 0.5, y: state().overlays[0].y })
+    vi.advanceTimersByTime(80)
+    state().setOverlay(id, { x: startX + 1.0, y: state().overlays[0].y })
+    vi.advanceTimersByTime(80)
+    state().setOverlay(id, { x: startX + 1.5, y: state().overlays[0].y })
+    state().undo()
+    expect(state().overlays[0].x).toBe(startX)
+  })
+
+  it('records discrete undoable entries for MCP apply_design patches', () => {
+    const first = applyDesignPatch(pickSettings(state()), { ratio: '16:9', radius: 32 })
+    state().set(first)
+    const second = applyDesignPatch(pickSettings(state()), { radius: 48 })
+    state().set(second)
+
+    expect(state().past).toHaveLength(2)
+    expect(state().radius).toBe(48)
+
+    state().undo()
+    expect(state().radius).toBe(32)
+    expect(state().ratio).toBe('16:9')
+
+    state().undo()
+    expect(state().radius).toBe(DEFAULT_SETTINGS.radius)
+    expect(state().ratio).toBe(DEFAULT_SETTINGS.ratio)
+  })
+
+  it('retains uploaded background blob URLs while in history and revokes them once unreferenced', () => {
+    const revoke = vi.spyOn(URL, 'revokeObjectURL')
+    state().setBackgroundImage(png())
+    const bgState1 = state().background
+    const bg1 = bgState1.kind === 'image' ? bgState1.url : ''
+    expect(bg1).toMatch(/^blob:/)
+
+    state().setBackgroundImage(png())
+    const bgState2 = state().background
+    const bg2 = bgState2.kind === 'image' ? bgState2.url : ''
+    expect(bg2).toMatch(/^blob:/)
+    expect(bg2).not.toBe(bg1)
+    expect(revoke).not.toHaveBeenCalledWith(bg1)
+
+    state().undo()
+    expect(state().background).toMatchObject({ kind: 'image', url: bg1 })
+    expect(revoke).not.toHaveBeenCalledWith(bg2)
+
+    // Overwriting future drops bg2 -> revokes bg2 immediately while bg1 stays in past.
+    state().set({ background: { kind: 'solid', color: '#111111' } })
+    expect(revoke).toHaveBeenCalledWith(bg2)
+    expect(revoke).not.toHaveBeenCalledWith(bg1)
+
+    // Clearing history on openProject revokes bg1 too.
+    state().openProject({ id: 'p', name: 'P', updatedAt: 1, settings: DEFAULT_SETTINGS })
+    expect(revoke).toHaveBeenCalledWith(bg1)
+    expect(state().canUndo).toBe(false)
+    expect(state().canRedo).toBe(false)
+  })
+
+  it('caps history at MAX_HISTORY and revokes blob URLs evicted by the cap', () => {
+    const revoke = vi.spyOn(URL, 'revokeObjectURL')
+    state().setBackgroundImage(png())
+    const bgState = state().background
+    const bg = bgState.kind === 'image' ? bgState.url : ''
+    state().set({ background: { kind: 'solid', color: '#222222' } })
+    expect(revoke).not.toHaveBeenCalledWith(bg)
+
+    // Push enough discrete ratio changes to evict the snapshot holding `bg`.
+    for (let i = 0; i < MAX_HISTORY; i++) {
+      state().set({ ratio: i % 2 === 0 ? '16:9' : '1:1' })
+    }
+    expect(state().past).toHaveLength(MAX_HISTORY)
+    expect(revoke).toHaveBeenCalledWith(bg)
+  })
+
+  it('clears history on newProject and openProject', () => {
+    state().set({ ratio: '16:9' })
+    state().set({ frameStyle: 'border' })
+    state().undo()
+    expect(state().canUndo).toBe(true)
+    expect(state().canRedo).toBe(true)
+
+    state().newProject()
+    expect(state().canUndo).toBe(false)
+    expect(state().canRedo).toBe(false)
+    expect(state().past).toEqual([])
+    expect(state().future).toEqual([])
+
+    state().set({ ratio: '1:1' })
+    expect(state().canUndo).toBe(true)
+
+    state().openProject({ id: 'p2', name: 'Opened', updatedAt: 2, settings: DEFAULT_SETTINGS })
+    expect(state().canUndo).toBe(false)
+    expect(state().canRedo).toBe(false)
+    expect(state().past).toEqual([])
+    expect(state().future).toEqual([])
   })
 })

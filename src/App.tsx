@@ -18,9 +18,27 @@ const FORMATS: { id: ExportFormat; label: string }[] = [
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || !!target.closest('input, textarea, select'))
 
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
+
 export function App() {
-  const { media, exportFormat, exportScale, project, animation, playhead, ratio, notice, editing, addScreens, set, newProject } =
-    useEditor()
+  const {
+    media,
+    exportFormat,
+    exportScale,
+    project,
+    animation,
+    playhead,
+    ratio,
+    notice,
+    editing,
+    canUndo,
+    canRedo,
+    addScreens,
+    undo,
+    redo,
+    set,
+    newProject,
+  } = useEditor()
   const [busy, setBusy] = useState(false)
   const animated = animation.preset !== 'none'
   const video = isVideoFormat(exportFormat)
@@ -47,13 +65,28 @@ export function App() {
     return () => window.removeEventListener('paste', onPaste)
   }, [addScreens, media])
 
-  // Shortcuts for the selected overlay: Delete, arrows nudge (Shift: further), Ctrl+D duplicates, Enter edits.
+  // Global history shortcuts (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl+Y) and shortcuts for the selected overlay.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e.target) || document.querySelector('[role="dialog"]')) return
       const st = useEditor.getState()
+      if (st.editing) return
+      const mod = e.ctrlKey || e.metaKey
+      const key = e.key.toLowerCase()
+      if (mod && !e.altKey) {
+        if (key === 'z' && !e.shiftKey) {
+          e.preventDefault()
+          st.undo()
+          return
+        }
+        if ((key === 'z' && e.shiftKey) || (e.ctrlKey && !e.metaKey && !e.shiftKey && key === 'y')) {
+          e.preventDefault()
+          st.redo()
+          return
+        }
+      }
       const overlay = st.selection?.kind === 'overlay' && st.overlays.find((o) => o.id === st.selection!.id)
-      if (!overlay || st.editing) return
+      if (!overlay) return
       const step = e.shiftKey ? 5 : 0.5
       const nudge: Record<string, [number, number]> = {
         ArrowLeft: [-step, 0],
@@ -147,6 +180,47 @@ export function App() {
           <button className="ghost" onClick={() => setLibrary('projects')}>
             Projects
           </button>
+          <span className="topnav-sep" aria-hidden="true" />
+          <div className="history-actions" role="group" aria-label="History">
+            <button
+              type="button"
+              className="icon"
+              aria-label="Undo"
+              title={isMac ? 'Undo (⌘Z)' : 'Undo (Ctrl+Z)'}
+              disabled={!canUndo}
+              onClick={undo}
+            >
+              <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+                <path
+                  d="M6.5 3.5 3 7l3.5 3.5M3.5 7H10a3 3 0 1 1 0 6H8"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="icon"
+              aria-label="Redo"
+              title={isMac ? 'Redo (⇧⌘Z)' : 'Redo (Ctrl+Shift+Z)'}
+              disabled={!canRedo}
+              onClick={redo}
+            >
+              <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+                <path
+                  d="M9.5 3.5 13 7l-3.5 3.5M12.5 7H6a3 3 0 1 0 0 6h2"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          </div>
         </nav>
         <div className="export" role="group" aria-label="Export">
           {animated && (

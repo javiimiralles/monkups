@@ -297,3 +297,8 @@ textarea { width: 100%; resize: vertical; line-height: 1.4; }
 .overlay-list > button small { color: var(--muted); text-transform: uppercase; font-size: 10px; letter-spacing: 0.06em; width: 42px; flex: none; }
 .overlay-list > button[aria-pressed='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .check { display: flex; align-items: center; gap: 6px; }
+
+/* Undo / redo history controls */
+.topnav { align-items: center; }
+.topnav-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
+.history-actions { display: flex; align-items: center; gap: 2px; }

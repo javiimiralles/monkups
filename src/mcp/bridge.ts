@@ -23,12 +23,10 @@ function applyDesign(args: unknown) {
   const next = applyDesignPatch(pickSettings(state), patch)
   const screenIds = new Set(next.screens.map((s) => s.id))
   const overlayIds = new Set(next.overlays.map((o) => o.id))
-  // Release images of removed screens, and a replaced uploaded background.
+  // Release images of removed screens; replaced backgrounds stay alive while referenced in undo history.
   const media = Object.fromEntries(
     Object.entries(state.media).filter(([id, m]) => screenIds.has(id) || (URL.revokeObjectURL(m.url), false)),
   )
-  if (patch.background && state.background.kind === 'image' && state.background.url.startsWith('blob:'))
-    URL.revokeObjectURL(state.background.url)
   const { selection, editing } = state
   const selected = selection && (selection.kind === 'screen' ? screenIds : overlayIds).has(selection.id)
   state.set({
