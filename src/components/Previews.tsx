@@ -1,6 +1,15 @@
 import type { ReactNode } from 'react'
 import { deviceAspect, fitBox, getDevice, type Device } from '../domain/devices'
-import { backgroundCss, sceneLayer, shadowCss, type Background, type SceneKind, type ShadowMode } from '../domain/scene'
+import {
+  backgroundCss,
+  patternLayer,
+  sceneLayer,
+  shadowCss,
+  type Background,
+  type PatternKind,
+  type SceneKind,
+  type ShadowMode,
+} from '../domain/scene'
 import type { FrameStyle } from '../domain/styles'
 import { DeviceFrame } from './DeviceFrame'
 
@@ -80,6 +89,28 @@ export const FillPreview = ({ background }: { background: Background }) => (
     style={background.kind === 'transparent' ? undefined : { background: backgroundCss(background) }}
   />
 )
+
+export function PatternPreview({ kind, background, color }: { kind: PatternKind; background: string; color: string }) {
+  const layer = patternLayer({ kind, opacity: 80, scale: 14, color })
+  return (
+    <span
+      className={`thumb${background === 'transparent' ? ' checker' : ''}`}
+      aria-hidden="true"
+      style={background === 'transparent' ? undefined : { background }}
+    >
+      {layer && (
+        <span
+          className="thumb-layer"
+          style={{
+            backgroundImage: layer.backgroundImage,
+            backgroundSize: layer.backgroundSize,
+            opacity: layer.opacity,
+          }}
+        />
+      )}
+    </span>
+  )
+}
 
 export function ScenePreview({ kind, background }: { kind: SceneKind; background: string }) {
   const layer = sceneLayer(kind)

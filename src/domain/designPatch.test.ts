@@ -103,6 +103,49 @@ describe('DesignPatchSchema', () => {
     expect(DesignPatchSchema.safeParse({ screens: [{ deviceId: 'iphone-17-pro', mediaZoom: 0.5 }] }).success).toBe(false)
     expect(DesignPatchSchema.safeParse({ screens: [{ deviceId: 'iphone-17-pro', mediaZoom: 3.5 }] }).success).toBe(false)
   })
+
+  it('validates mesh background, geometric pattern, and film grain fields', () => {
+    expect(
+      DesignPatchSchema.safeParse({
+        background: {
+          kind: 'mesh',
+          base: '#0f172a',
+          colors: ['#22d3ee', '#818cf8', '#c084fc', '#34d399'],
+          angle: 90,
+        },
+        pattern: { kind: 'grid', opacity: 30, scale: 48, color: '#ffffff' },
+        grain: 25,
+      }).success,
+    ).toBe(true)
+
+    expect(
+      DesignPatchSchema.safeParse({
+        background: { kind: 'mesh', base: '#0f172a', colors: ['#22d3ee', '#818cf8', '#c084fc'] },
+      }).success,
+    ).toBe(false)
+    expect(
+      DesignPatchSchema.safeParse({
+        background: { kind: 'mesh', base: '#0f172a', colors: ['#22d3ee', '#818cf8', '#c084fc', '#34d399'], angle: 400 },
+      }).success,
+    ).toBe(false)
+    expect(
+      DesignPatchSchema.safeParse({
+        pattern: { kind: 'stripes', opacity: 25, scale: 32, color: '#ffffff' },
+      }).success,
+    ).toBe(false)
+    expect(
+      DesignPatchSchema.safeParse({
+        pattern: { kind: 'dots', opacity: 25, scale: 12, color: '#ffffff' },
+      }).success,
+    ).toBe(false)
+    expect(
+      DesignPatchSchema.safeParse({
+        pattern: { kind: 'dots', opacity: 25, scale: 100, color: '#ffffff' },
+      }).success,
+    ).toBe(false)
+    expect(DesignPatchSchema.safeParse({ grain: -1 }).success).toBe(false)
+    expect(DesignPatchSchema.safeParse({ grain: 101 }).success).toBe(false)
+  })
 })
 
 describe('applyDesignPatch', () => {
@@ -244,6 +287,35 @@ describe('applyDesignPatch', () => {
     const kept = applyDesignPatch(framed, parse({ screens: [{ deviceId: 'laptop-3d' }, { deviceId: 'screenshot' }] }))
     expect(kept.screens[0]).toMatchObject({ mediaFit: 'contain', mediaPosX: 20, mediaPosY: 80, mediaZoom: 1.75 })
   })
+
+  it('applies and preserves mesh background, pattern, and film grain', () => {
+    const styled = applyDesignPatch(
+      design,
+      parse({
+        background: {
+          kind: 'mesh',
+          base: '#0f172a',
+          colors: ['#22d3ee', '#818cf8', '#c084fc', '#34d399'],
+          angle: 120,
+        },
+        pattern: { kind: 'diagonal', opacity: 40, scale: 36, color: '#ffffff' },
+        grain: 30,
+      }),
+    )
+    expect(styled.background).toEqual({
+      kind: 'mesh',
+      base: '#0f172a',
+      colors: ['#22d3ee', '#818cf8', '#c084fc', '#34d399'],
+      angle: 120,
+    })
+    expect(styled.pattern).toEqual({ kind: 'diagonal', opacity: 40, scale: 36, color: '#ffffff' })
+    expect(styled.grain).toBe(30)
+
+    const unchanged = applyDesignPatch(styled, parse({ ratio: '16:9' }))
+    expect(unchanged.background).toEqual(styled.background)
+    expect(unchanged.pattern).toEqual(styled.pattern)
+    expect(unchanged.grain).toBe(30)
+  })
 })
 
 describe('describeDesign', () => {
@@ -297,5 +369,25 @@ describe('describeDesign', () => {
     )
     const out = describeDesign(withFraming, {})
     expect(out.screens[0]).toMatchObject({ mediaFit: 'contain', mediaPosX: 10, mediaPosY: 90, mediaZoom: 2 })
+  })
+
+  it('describes mesh background, pattern, and film grain cleanly', () => {
+    const styled = applyDesignPatch(
+      design,
+      parse({
+        background: {
+          kind: 'mesh',
+          base: '#1f1135',
+          colors: ['#fb7185', '#f97316', '#facc15', '#a855f7'],
+          angle: 45,
+        },
+        pattern: { kind: 'cross', opacity: 20, scale: 40, color: '#ffffff' },
+        grain: 15,
+      }),
+    )
+    const out = describeDesign(styled, {})
+    expect(out.background).toEqual(styled.background)
+    expect(out.pattern).toEqual(styled.pattern)
+    expect(out.grain).toBe(15)
   })
 })

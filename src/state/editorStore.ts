@@ -167,6 +167,7 @@ const coalesceKeyForSet = (before: Settings, patch: Partial<EditorState>): strin
   switch (key) {
     case 'radius':
     case 'rotation':
+    case 'grain':
       return `set:${key}`
     case 'shadow':
       return patch.shadow && patch.shadow.mode === before.shadow.mode ? 'set:shadow' : null
@@ -174,6 +175,8 @@ const coalesceKeyForSet = (before: Settings, patch: Partial<EditorState>): strin
       return patch.layout && patch.layout.preset === before.layout.preset ? 'set:layout' : null
     case 'scene':
       return patch.scene && patch.scene.kind === before.scene.kind ? 'set:scene' : null
+    case 'pattern':
+      return patch.pattern && patch.pattern.kind === before.pattern.kind ? 'set:pattern' : null
     case 'watermark':
       return patch.watermark && patch.watermark.position === before.watermark.position ? 'set:watermark' : null
     case 'background':

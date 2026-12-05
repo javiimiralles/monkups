@@ -769,6 +769,69 @@ describe('undo and redo', () => {
     state().undo()
     expect(state().screens[0].mediaPosX).toBeUndefined()
   })
+
+  it('coalesces rapid grain, mesh, and same-kind pattern drags while keeping pattern kind switches discrete', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1000)
+
+    // Rapid grain slider drags coalesce into one undo step.
+    state().set({ grain: 10 })
+    vi.advanceTimersByTime(80)
+    state().set({ grain: 25 })
+    vi.advanceTimersByTime(80)
+    state().set({ grain: 40 })
+    expect(state().past).toHaveLength(1)
+    expect(state().grain).toBe(40)
+
+    // Switching pattern kind is discrete even within 400ms.
+    vi.advanceTimersByTime(50)
+    state().set({ pattern: { ...state().pattern, kind: 'dots' } })
+    expect(state().past).toHaveLength(2)
+
+    // Rapid opacity/scale/color drags for the same pattern kind coalesce.
+    vi.advanceTimersByTime(80)
+    state().set({ pattern: { ...state().pattern, opacity: 45 } })
+    vi.advanceTimersByTime(80)
+    state().set({ pattern: { ...state().pattern, scale: 48 } })
+    vi.advanceTimersByTime(80)
+    state().set({ pattern: { ...state().pattern, color: '#00ffaa' } })
+    expect(state().past).toHaveLength(3)
+
+    // Switching to another pattern kind stays a separate undo entry.
+    vi.advanceTimersByTime(50)
+    state().set({ pattern: { ...state().pattern, kind: 'grid' } })
+    expect(state().past).toHaveLength(4)
+
+    // Switching to mesh is discrete, then rapid mesh angle tweaks coalesce.
+    vi.advanceTimersByTime(50)
+    const meshBase = {
+      kind: 'mesh' as const,
+      base: '#0f172a',
+      colors: ['#22d3ee', '#818cf8', '#c084fc', '#34d399'] as [string, string, string, string],
+      angle: 0,
+    }
+    state().set({ background: meshBase })
+    expect(state().past).toHaveLength(5)
+
+    vi.advanceTimersByTime(80)
+    state().set({ background: { ...meshBase, angle: 45 } })
+    vi.advanceTimersByTime(80)
+    state().set({ background: { ...meshBase, angle: 90 } })
+    expect(state().past).toHaveLength(6)
+
+    state().undo()
+    expect(state().background).toEqual(meshBase)
+    state().undo()
+    expect(state().background).toEqual(DEFAULT_SETTINGS.background)
+    state().undo()
+    expect(state().pattern).toEqual({ kind: 'dots', opacity: 45, scale: 48, color: '#00ffaa' })
+    state().undo()
+    expect(state().pattern).toEqual({ ...DEFAULT_SETTINGS.pattern, kind: 'dots' })
+    state().undo()
+    expect(state().pattern).toEqual(DEFAULT_SETTINGS.pattern)
+    state().undo()
+    expect(state().grain).toBe(0)
+  })
 })
 
 describe('video screens', () => {

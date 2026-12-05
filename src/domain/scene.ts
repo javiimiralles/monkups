@@ -4,6 +4,7 @@ export type Background =
   | { kind: 'transparent' }
   | { kind: 'solid'; color: string }
   | { kind: 'gradient'; from: string; to: string; angle: number }
+  | { kind: 'mesh'; base: string; colors: [string, string, string, string]; angle?: number }
   | { kind: 'image'; url: string; blur: number; credit?: { name: string; link: string } }
 
 export const RATIOS: { id: RatioId; label: string }[] = [
@@ -29,6 +30,34 @@ export const GRADIENT_PRESETS: [string, string][] = [
   ['#232526', '#414345'],
 ]
 
+export type MeshPreset = {
+  name: string
+  base: string
+  colors: [string, string, string, string]
+}
+
+export const MESH_PRESETS: MeshPreset[] = [
+  { name: 'Aurora', base: '#0f172a', colors: ['#22d3ee', '#818cf8', '#c084fc', '#34d399'] },
+  { name: 'Sunset', base: '#1f1135', colors: ['#fb7185', '#f97316', '#facc15', '#a855f7'] },
+  { name: 'Ocean', base: '#071a33', colors: ['#38bdf8', '#2563eb', '#14b8a6', '#6366f1'] },
+  { name: 'Velvet', base: '#1b0c24', colors: ['#f43f5e', '#9333ea', '#ec4899', '#4f46e5'] },
+  { name: 'Citrus', base: '#fff7ed', colors: ['#fde047', '#fb923c', '#84cc16', '#f472b6'] },
+  { name: 'Obsidian', base: '#0b0c10', colors: ['#334155', '#475569', '#312e81', '#27272a'] },
+]
+
+// Focal offsets (dx, dy) around canvas center (50%, 50%) plus radial falloff percent.
+const MESH_ANCHORS: readonly [dx: number, dy: number, spread: number][] = [
+  [-34, -30, 60],
+  [34, -26, 58],
+  [30, 32, 62],
+  [-32, 28, 60],
+]
+
+const round1 = (n: number) => {
+  const v = Math.round(n * 10) / 10
+  return Object.is(v, -0) ? 0 : v
+}
+
 const LONG_SIDE = 1920
 
 export function frameSize(id: RatioId): { width: number; height: number } {
@@ -48,9 +77,140 @@ export function shadowCss(mode: ShadowMode, opacityPercent: number): string {
 export function backgroundCss(bg: Background): string {
   if (bg.kind === 'solid') return bg.color
   if (bg.kind === 'gradient') return `linear-gradient(${bg.angle}deg, ${bg.from}, ${bg.to})`
+  if (bg.kind === 'mesh') {
+    const rad = ((bg.angle ?? 0) * Math.PI) / 180
+    const cos = Math.cos(rad)
+    const sin = Math.sin(rad)
+    const gradients = MESH_ANCHORS.map(([dx, dy, spread], i) => {
+      const x = round1(50 + dx * cos - dy * sin)
+      const y = round1(50 + dx * sin + dy * cos)
+      return `radial-gradient(at ${x}% ${y}%, ${bg.colors[i]} 0%, transparent ${spread}%)`
+    })
+    return `${gradients.join(', ')} ${bg.base}`
+  }
   // JSON string escaping is also valid CSS string escaping.
   if (bg.kind === 'image') return `center / cover no-repeat url(${JSON.stringify(bg.url)})`
   return 'transparent'
+}
+
+export type PatternKind = 'none' | 'dots' | 'grid' | 'diagonal' | 'cross'
+export type Pattern = { kind: PatternKind; opacity: number; scale: number; color: string }
+
+export const PATTERNS: { id: PatternKind; label: string }[] = [
+  { id: 'none', label: 'None' },
+  { id: 'dots', label: 'Dots' },
+  { id: 'grid', label: 'Grid' },
+  { id: 'diagonal', label: 'Diagonal' },
+  { id: 'cross', label: 'Cross' },
+]
+
+/** Crisp pure-CSS geometric pattern layer rendered above the background fill. */
+export function patternLayer(
+  pattern: Pattern,
+): { backgroundImage: string; backgroundSize: string; opacity: number } | null {
+  if (pattern.kind === 'none' || !Number.isFinite(pattern.opacity) || pattern.opacity <= 0) return null
+  const opacity = Math.min(100, Math.max(0, pattern.opacity)) / 100
+  const size = Math.max(8, Math.round(Number.isFinite(pattern.scale) ? pattern.scale : 32))
+  const color = pattern.color
+
+  switch (pattern.kind) {
+    case 'dots': {
+      const dot = Math.max(1.5, Math.round(size * 0.08 * 10) / 10)
+      const feather = Math.round((dot + 0.5) * 10) / 10
+      return {
+        backgroundImage: `radial-gradient(circle, ${color} ${dot}px, transparent ${feather}px)`,
+        backgroundSize: `${size}px ${size}px`,
+        opacity,
+      }
+    }
+    case 'grid': {
+      const line = Math.max(1.5, Math.round(size * 0.05 * 10) / 10)
+      return {
+        backgroundImage: [
+          `linear-gradient(to right, ${color} ${line}px, transparent ${line}px)`,
+          `linear-gradient(to bottom, ${color} ${line}px, transparent ${line}px)`,
+        ].join(', '),
+        backgroundSize: `${size}px ${size}px`,
+        opacity,
+      }
+    }
+    case 'diagonal': {
+      const line = Math.max(1.5, Math.round(size * 0.06 * 10) / 10)
+      return {
+        backgroundImage: `repeating-linear-gradient(-45deg, ${color} 0 ${line}px, transparent ${line}px ${size}px)`,
+        backgroundSize: '100% 100%',
+        opacity,
+      }
+    }
+    case 'cross': {
+      const half = Math.max(0.75, Math.round(size * 0.03 * 100) / 100)
+      const stops = `${color} 0 ${half}px, transparent ${half}px calc(50% - ${half}px), ${color} calc(50% - ${half}px) calc(50% + ${half}px), transparent calc(50% + ${half}px) calc(100% - ${half}px), ${color} calc(100% - ${half}px) 100%`
+      return {
+        backgroundImage: [`linear-gradient(45deg, ${stops})`, `linear-gradient(-45deg, ${stops})`].join(', '),
+        backgroundSize: `${size}px ${size}px`,
+        opacity,
+      }
+    }
+  }
+}
+
+const GRAIN_TILE_SIZE = 128
+
+function buildGrainTileUrl(): string {
+  // Deterministic Mulberry32 PRNG ensures identical grain across renders, 2x exports, and video frames.
+  let seed = 0x5f3759df
+  const next = () => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+
+  const buckets: { fill: string; opacity: number; cmds: string[] }[] = [
+    { fill: '#fff', opacity: 0.14, cmds: [] },
+    { fill: '#fff', opacity: 0.26, cmds: [] },
+    { fill: '#fff', opacity: 0.4, cmds: [] },
+    { fill: '#000', opacity: 0.14, cmds: [] },
+    { fill: '#000', opacity: 0.26, cmds: [] },
+    { fill: '#000', opacity: 0.4, cmds: [] },
+  ]
+
+  const step = 4
+  const cells = GRAIN_TILE_SIZE / step
+  for (let gy = 0; gy < cells; gy++) {
+    for (let gx = 0; gx < cells; gx++) {
+      if (next() < 0.28) continue
+      const x = gx * step + Math.floor(next() * (step - 1))
+      const y = gy * step + Math.floor(next() * (step - 1))
+      const w = next() < 0.72 ? 2 : 1
+      const h = next() < 0.72 ? 2 : 1
+      const bucketIndex = Math.floor(next() * buckets.length)
+      buckets[bucketIndex].cmds.push(`M${x} ${y}h${w}v${h}h-${w}z`)
+    }
+  }
+
+  const paths = buckets
+    .filter((b) => b.cmds.length > 0)
+    .map((b) => `<path fill="${b.fill}" fill-opacity="${b.opacity}" d="${b.cmds.join('')}"/>`)
+    .join('')
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${GRAIN_TILE_SIZE}" height="${GRAIN_TILE_SIZE}" viewBox="0 0 ${GRAIN_TILE_SIZE} ${GRAIN_TILE_SIZE}">${paths}</svg>`
+  return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`
+}
+
+const GRAIN_TILE_URL = buildGrainTileUrl()
+
+/** Deterministic monochrome photographic film grain tile safe for offline rendering and SVG foreignObject exports. */
+export function grainCss(
+  opacityPercent: number,
+): { backgroundImage: string; backgroundSize: string; opacity: number } | null {
+  if (!Number.isFinite(opacityPercent) || opacityPercent <= 0) return null
+  const opacity = Math.min(100, Math.max(0, opacityPercent)) / 100
+  return {
+    backgroundImage: GRAIN_TILE_URL,
+    backgroundSize: `${GRAIN_TILE_SIZE}px ${GRAIN_TILE_SIZE}px`,
+    opacity,
+  }
 }
 
 export type SceneKind = 'none' | 'blinds' | 'window' | 'vignette' | 'shapes'

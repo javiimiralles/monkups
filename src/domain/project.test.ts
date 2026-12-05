@@ -310,6 +310,27 @@ describe('restoreSettings', () => {
     expect(restored[1].mediaFit).toBeUndefined()
     expect(restored[1].mediaZoom).toBeUndefined()
   })
+
+  it('fills pattern and grain defaults for older saved projects and partial pattern objects', () => {
+    const { pattern, grain, ...older } = DEFAULT_SETTINGS
+    const fromOlder = restoreSettings(older)
+    expect(fromOlder.pattern).toEqual({ kind: 'none', opacity: 25, scale: 32, color: '#ffffff' })
+    expect(fromOlder.grain).toBe(0)
+
+    const fromPartialPattern = restoreSettings({
+      pattern: { kind: 'dots' } as Settings['pattern'],
+      grain: 42,
+      background: { kind: 'mesh', base: '#0f172a', colors: ['#22d3ee', '#818cf8', '#c084fc', '#34d399'], angle: 45 },
+    })
+    expect(fromPartialPattern.pattern).toEqual({ kind: 'dots', opacity: 25, scale: 32, color: '#ffffff' })
+    expect(fromPartialPattern.grain).toBe(42)
+    expect(fromPartialPattern.background).toEqual({
+      kind: 'mesh',
+      base: '#0f172a',
+      colors: ['#22d3ee', '#818cf8', '#c084fc', '#34d399'],
+      angle: 45,
+    })
+  })
 })
 
 describe('savedMedia', () => {

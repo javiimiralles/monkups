@@ -1,6 +1,7 @@
 import {
   GRADIENT_PRESETS,
   type Background,
+  type Pattern,
   type RatioId,
   type SceneKind,
   type ShadowMode,
@@ -68,6 +69,8 @@ export type Settings = {
   rotation: Rotation
   shadow: { mode: ShadowMode; opacity: number }
   background: Background
+  pattern: Pattern
+  grain: number
   scene: { kind: SceneKind; opacity: number }
   watermark: { text: string; position: WatermarkPosition; opacity: number }
   animation: Animation
@@ -84,6 +87,8 @@ export const DEFAULT_SETTINGS: Settings = {
   rotation: { x: 0, y: 0, z: 0 },
   shadow: { mode: 'spread', opacity: 40 },
   background: { kind: 'gradient', from: GRADIENT_PRESETS[0][0], to: GRADIENT_PRESETS[0][1], angle: 135 },
+  pattern: { kind: 'none', opacity: 25, scale: 32, color: '#ffffff' },
+  grain: 0,
   scene: { kind: 'none', opacity: 40 },
   watermark: { text: '', position: 'bottom-right', opacity: 70 },
   animation: { preset: 'none', duration: 4, focus: { x: 50, y: 50 } },
@@ -257,7 +262,9 @@ export function restoreSettings(saved: Partial<Settings> & { deviceId?: string }
   const screens = rest.screens?.map((s) => ({ ...newScreen(s.deviceId, s.id), ...s })) ?? [
     newScreen(deviceId ?? DEFAULT_SETTINGS.screens[0].deviceId, FIRST_SCREEN),
   ]
-  return { ...DEFAULT_SETTINGS, ...rest, screens }
+  const pattern = rest.pattern ? { ...DEFAULT_SETTINGS.pattern, ...rest.pattern } : { ...DEFAULT_SETTINGS.pattern }
+  const grain = typeof rest.grain === 'number' && Number.isFinite(rest.grain) ? rest.grain : DEFAULT_SETTINGS.grain
+  return { ...DEFAULT_SETTINGS, ...rest, screens, pattern, grain }
 }
 
 /**
@@ -271,6 +278,7 @@ export function applyTemplate(template: Template, current: ScreenSettings[] = []
   return {
     ...DEFAULT_SETTINGS,
     ...rest,
+    pattern: rest.pattern ? { ...DEFAULT_SETTINGS.pattern, ...rest.pattern } : { ...DEFAULT_SETTINGS.pattern },
     // Fresh ids each time, so overlays from two applications of a template never collide.
     overlays: rest.overlays?.map((o) => ({ ...o, id: crypto.randomUUID() })) ?? overlays,
     screens: Array.from({ length: count }, (_, i) => {
