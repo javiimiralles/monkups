@@ -1,0 +1,127 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { RatioId } from '../domain/scene'
+import { useEditor } from '../state/editorStore'
+
+const domToBlobMock = vi.fn()
+
+vi.mock('modern-screenshot', () => ({
+  domToBlob: (...args: unknown[]) => domToBlobMock(...args),
+  domToPng: vi.fn(),
+}))
+
+vi.mock('react-dom', () => ({
+  flushSync: (fn: () => void) => fn(),
+}))
+
+import { exportBatchImages } from './exportImage'
+
+describe('exportBatchImages', () => {
+  const createdBlobs: { blob: Blob; filename: string }[] = []
+  let origCreateObjectURL: typeof URL.createObjectURL
+  let origRevokeObjectURL: typeof URL.revokeObjectURL
+  let origDocument: typeof globalThis.document
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    createdBlobs.length = 0
+    useEditor.getState().newProject()
+    useEditor.getState().set({ ratio: '4:3' })
+
+    origCreateObjectURL = URL.createObjectURL
+    origRevokeObjectURL = URL.revokeObjectURL
+    origDocument = globalThis.document
+
+    let lastBlob: Blob | null = null
+    URL.createObjectURL = vi.fn((blob: Blob) => {
+      lastBlob = blob
+      return 'blob:mock-download'
+    }) as typeof URL.createObjectURL
+    URL.revokeObjectURL = vi.fn()
+
+    const anchor = {
+      href: '',
+      download: '',
+      click() {
+        if (lastBlob) createdBlobs.push({ blob: lastBlob, filename: this.download })
+      },
+    }
+    globalThis.document = {
+      createElement: vi.fn(() => anchor),
+    } as unknown as Document
+  })
+
+  afterEach(() => {
+    URL.createObjectURL = origCreateObjectURL
+    URL.revokeObjectURL = origRevokeObjectURL
+    globalThis.document = origDocument
+  })
+
+  const fakeNode = { offsetWidth: 1920, offsetHeight: 1440 } as HTMLElement
+
+  it('cycles ratios transiently without polluting undo/redo history, zips multiple files, and restores original ratio', async () => {
+    const observedRatios: RatioId[] = []
+    domToBlobMock.mockImplementation(async () => {
+      const current = useEditor.getState().ratio
+      observedRatios.push(current)
+      return new Blob([`image:${current}`], { type: 'image/png' })
+    })
+
+    const beforePast = useEditor.getState().past.length
+    const beforeCanUndo = useEditor.getState().canUndo
+    const progress: Array<[number, number, RatioId]> = []
+
+    const result = await exportBatchImages(
+      fakeNode,
+      ['og', 'x-post', 'app-store-iphone'],
+      'png',
+      2,
+      (done, total, ratioId) => progress.push([done, total, ratioId]),
+      'My App',
+    )
+
+    expect(observedRatios).toEqual(['og', 'x-post', 'app-store-iphone'])
+    expect(progress).toEqual([
+      [1, 3, 'og'],
+      [2, 3, 'x-post'],
+      [3, 3, 'app-store-iphone'],
+    ])
+    expect(useEditor.getState().ratio).toBe('4:3')
+    expect(useEditor.getState().past.length).toBe(beforePast)
+    expect(useEditor.getState().canUndo).toBe(beforeCanUndo)
+
+    expect(result).toEqual({ count: 3, filename: 'my-app-batch.zip' })
+    expect(createdBlobs).toHaveLength(1)
+    expect(createdBlobs[0].filename).toBe('my-app-batch.zip')
+    expect(createdBlobs[0].blob.type).toBe('application/zip')
+
+    const zipText = new TextDecoder().decode(new Uint8Array(await createdBlobs[0].blob.arrayBuffer()))
+    expect(zipText).toContain('my-app-og-2400x1260.png')
+    expect(zipText).toContain('my-app-x-post-3200x1800.png')
+    expect(zipText).toContain('my-app-app-store-iphone-2580x5592.png')
+  })
+
+  it('downloads the single image directly when only one ratio is selected', async () => {
+    domToBlobMock.mockResolvedValue(new Blob(['single-jpg'], { type: 'image/jpeg' }))
+
+    const result = await exportBatchImages(fakeNode, ['og'], 'jpeg', 1, undefined, 'My App')
+
+    expect(result).toEqual({ count: 1, filename: 'my-app-og-1200x630.jpg' })
+    expect(createdBlobs).toHaveLength(1)
+    expect(createdBlobs[0].filename).toBe('my-app-og-1200x630.jpg')
+    expect(createdBlobs[0].blob.type).toBe('image/jpeg')
+    expect(useEditor.getState().ratio).toBe('4:3')
+  })
+
+  it('always restores the original ratio even when rendering throws an error', async () => {
+    useEditor.getState().set({ ratio: '16:9' })
+    let calls = 0
+    domToBlobMock.mockImplementation(async () => {
+      calls++
+      if (calls === 2) throw new Error('capture failed')
+      return new Blob(['ok'], { type: 'image/png' })
+    })
+
+    await expect(exportBatchImages(fakeNode, ['og', 'linkedin'], 'png', 1)).rejects.toThrow('capture failed')
+    expect(useEditor.getState().ratio).toBe('16:9')
+  })
+})

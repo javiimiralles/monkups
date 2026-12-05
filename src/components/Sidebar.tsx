@@ -6,6 +6,7 @@ import {
   GRADIENT_PRESETS,
   RADIUS_PRESETS,
   RATIOS,
+  RATIO_GROUPS,
   SCENES,
   backgroundCss,
   frameSize,
@@ -597,9 +598,42 @@ function FramePanel() {
         <Choice
           cols={5}
           value={s.ratio}
-          options={RATIOS.map((r) => ({ value: r.id, label: r.id, title: r.label, preview: <RatioPreview ratio={r.id} /> }))}
+          options={RATIOS.filter((r) => r.group === 'standard').map((r) => {
+            const { width, height } = frameSize(r.id)
+            const title = r.usage ? `${r.label} · ${r.usage} (${width}×${height})` : `${r.label} (${width}×${height})`
+            return { value: r.id, label: r.id, title, preview: <RatioPreview ratio={r.id} /> }
+          })}
           onChange={(ratio) => s.set({ ratio })}
         />
+        {RATIO_GROUPS.filter((g) => g.id !== 'standard').map((group) => (
+          <div key={group.id} className="ratio-section">
+            <span className="subhead">{group.label}</span>
+            <div className="ratio-presets" role="group" aria-label={`${group.label} presets`}>
+              {RATIOS.filter((r) => r.group === group.id).map((r) => {
+                const { width, height } = frameSize(r.id)
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    className="ratio-preset"
+                    aria-pressed={s.ratio === r.id}
+                    title={r.usage ? `${r.label} · ${r.usage}` : r.label}
+                    onClick={() => s.set({ ratio: r.id })}
+                  >
+                    <RatioPreview ratio={r.id} />
+                    <span className="ratio-preset-meta">
+                      <span className="ratio-preset-name">{r.label}</span>
+                      {r.usage && <span className="ratio-preset-usage">{r.usage}</span>}
+                    </span>
+                    <span className="ratio-preset-size">
+                      {width}×{height}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        ))}
       </Group>
 
       {realistic &&

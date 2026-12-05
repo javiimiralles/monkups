@@ -1,6 +1,15 @@
 import type { ReactNode } from 'react'
 import { deviceAspect, fitBox, getDevice, type Device } from '../domain/devices'
-import { backgroundCss, sceneLayer, shadowCss, type Background, type SceneKind, type ShadowMode } from '../domain/scene'
+import {
+  backgroundCss,
+  frameSize,
+  sceneLayer,
+  shadowCss,
+  type Background,
+  type RatioId,
+  type SceneKind,
+  type ShadowMode,
+} from '../domain/scene'
 import type { FrameStyle } from '../domain/styles'
 import { DeviceFrame } from './DeviceFrame'
 
@@ -97,12 +106,12 @@ export function ScenePreview({ kind, background }: { kind: SceneKind; background
   )
 }
 
-export function RatioPreview({ ratio }: { ratio: string }) {
-  const [w, h] = ratio.split(':').map(Number)
-  const scale = 22 / Math.max(w, h)
+export function RatioPreview({ ratio }: { ratio: RatioId }) {
+  const { width, height } = frameSize(ratio)
+  const scale = 22 / Math.max(width, height)
   return (
     <span className="thumb thumb-ratio" aria-hidden="true">
-      <span style={{ width: w * scale, height: h * scale }} />
+      <span style={{ width: Math.max(4, Math.round(width * scale)), height: Math.max(4, Math.round(height * scale)) }} />
     </span>
   )
 }

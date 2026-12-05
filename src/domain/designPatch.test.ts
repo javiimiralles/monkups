@@ -103,6 +103,13 @@ describe('DesignPatchSchema', () => {
     expect(DesignPatchSchema.safeParse({ screens: [{ deviceId: 'iphone-17-pro', mediaZoom: 0.5 }] }).success).toBe(false)
     expect(DesignPatchSchema.safeParse({ screens: [{ deviceId: 'iphone-17-pro', mediaZoom: 3.5 }] }).success).toBe(false)
   })
+
+  it('accepts destination ratio presets and rejects unknown ratio ids', () => {
+    for (const ratio of ['og', 'x-post', 'linkedin', 'product-hunt', 'app-store-iphone', 'app-store-ipad']) {
+      expect(DesignPatchSchema.safeParse({ ratio }).success).toBe(true)
+    }
+    expect(DesignPatchSchema.safeParse({ ratio: 'unknown-ratio' }).success).toBe(false)
+  })
 })
 
 describe('applyDesignPatch', () => {
