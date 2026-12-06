@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { ExportScale } from '../export/exportImage'
 import { DEFAULT_VIDEO_DURATION } from '../domain/animation'
 import {
   clearHistory,
@@ -26,6 +27,7 @@ import {
 
 export { MAX_SCREENS }
 
+export type { ExportScale }
 export type VideoFormat = 'mp4' | 'webm' | 'gif'
 export type ExportFormat = 'png' | 'jpeg' | 'webp' | VideoFormat
 export const isVideoFormat = (f: ExportFormat): f is VideoFormat => f === 'mp4' || f === 'webm' || f === 'gif'
@@ -95,7 +97,7 @@ type EditorState = Settings & {
   /** Normalized animation time while previewing or rendering video; null shows the static design. */
   playhead: number | null
   exportFormat: ExportFormat
-  exportScale: 1 | 2
+  exportScale: ExportScale
   /** Previous design snapshots available for undo (oldest to newest). */
   past: Settings[]
   /** Undone design snapshots available for redo (oldest to newest). */

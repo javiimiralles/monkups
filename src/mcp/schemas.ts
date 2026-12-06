@@ -24,7 +24,7 @@ export const SaveProjectSchema = z.strictObject({
 
 export const ExportImageSchema = z.strictObject({
   format: z.enum(['png', 'jpeg', 'webp']).default('png').describe('Output image format'),
-  scale: z.union([z.literal(1), z.literal(2)]).default(1).describe('Pixel scale multiplier (1 or 2)'),
+  scale: z.union([z.literal(1), z.literal(2), z.literal(3)]).default(1).describe('Pixel scale multiplier (1, 2, or 3)'),
   download: z.boolean().default(false).describe('Also trigger a browser download in the open tab'),
   outputPath: z
     .string()

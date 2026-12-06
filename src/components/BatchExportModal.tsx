@@ -9,7 +9,7 @@ import {
   type BatchPack,
   type RatioId,
 } from '../domain/scene'
-import { exportBatchImages, type ImageFormat } from '../export/exportImage'
+import { EXPORT_SCALES, exportBatchImages, type ExportScale, type ImageFormat } from '../export/exportImage'
 import { isVideoFormat, useEditor } from '../state/editorStore'
 import { RatioPreview } from './Previews'
 
@@ -40,7 +40,7 @@ export function BatchExportModal({ stageRef, onClose, onComplete }: Props) {
     return new Set<RatioId>(pack.ratios)
   })
   const [format, setFormat] = useState<ImageFormat>(() => (isVideoFormat(exportFormat) ? 'png' : exportFormat))
-  const [scale, setScale] = useState<1 | 2>(exportScale)
+  const [scale, setScale] = useState<ExportScale>(exportScale)
   const [exporting, setExporting] = useState(false)
   const [progress, setProgress] = useState<{ done: number; total: number; ratioId: RatioId } | null>(null)
   const [error, setError] = useState('')
@@ -186,7 +186,7 @@ export function BatchExportModal({ stageRef, onClose, onComplete }: Props) {
               ))}
             </div>
             <div className="seg" role="group" aria-label="Export scale">
-              {([1, 2] as const).map((n) => (
+              {EXPORT_SCALES.map((n) => (
                 <button
                   key={n}
                   type="button"

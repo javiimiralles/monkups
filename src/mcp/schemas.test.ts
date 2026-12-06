@@ -71,12 +71,13 @@ describe('MCP input schemas', () => {
         outputPath: 'exports/hero.webp',
       })
       expect(ExportImageSchema.parse({ format: 'jpeg', scale: 1 }).format).toBe('jpeg')
+      expect(ExportImageSchema.parse({ format: 'png', scale: 3 }).scale).toBe(3)
     })
 
     it('rejects unsupported formats, scales, outputPath bounds, and extra keys', () => {
       expect(() => ExportImageSchema.parse({ format: 'gif' })).toThrow()
       expect(() => ExportImageSchema.parse({ format: 'mp4' })).toThrow()
-      expect(() => ExportImageSchema.parse({ scale: 3 })).toThrow()
+      expect(() => ExportImageSchema.parse({ scale: 4 })).toThrow()
       expect(() => ExportImageSchema.parse({ scale: 0 })).toThrow()
       expect(() => ExportImageSchema.parse({ scale: 1.5 })).toThrow()
       expect(() => ExportImageSchema.parse({ outputPath: '' })).toThrow()

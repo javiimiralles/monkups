@@ -7,6 +7,8 @@ import { batchArchiveFilename, batchEntryFilename, exportFilename } from './expo
 import { createZip, type ZipEntry } from './zip'
 
 export type ImageFormat = 'png' | 'jpeg' | 'webp'
+export const EXPORT_SCALES = [1, 2, 3] as const
+export type ExportScale = (typeof EXPORT_SCALES)[number]
 export type BatchProgress = (done: number, total: number, ratioId: RatioId) => void
 
 // The stage is shown through a CSS scale transform; offset sizes ignore it, so the export keeps full resolution.
@@ -76,7 +78,7 @@ function bytesToBase64(bytes: Uint8Array): string {
 export async function renderImageBase64(
   node: HTMLElement,
   format: ImageFormat,
-  scale: 1 | 2,
+  scale: ExportScale,
 ): Promise<RenderedImage> {
   const { width, height } = fullSize(node)
   const blob = await renderImageBlob(node, format, scale)
