@@ -53,6 +53,7 @@ describe('serializeProjectArchive and parseProjectArchive', () => {
         screens: [screen1, screen2],
         background: { kind: 'image', url: 'blob:dead-bg', blur: 6 },
         overlays: [headline, logo],
+        animation: { preset: 'focus-zoom', duration: 5, focus: { x: 50, y: 50 }, focusPoint: { x: 0.7, y: 0.2 }, focusZoom: 2.5 },
       },
       screens: [
         { id: 'scr-1', media: new Blob([media1Bytes], { type: 'image/png' }), mediaSize: { width: 1179, height: 2556 } },

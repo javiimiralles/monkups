@@ -11,7 +11,16 @@ import { computeScreenRects, computeSnap, type SnapGuide } from '../domain/align
 import { getDevice } from '../domain/devices'
 import { type Rect } from '../domain/layout'
 import { backgroundCss, frameSize, grainCss, patternLayer, sceneLayer, shadowCss } from '../domain/scene'
-import { IDENTITY, ZOOM_PRESETS, poseAt, poseCss } from '../domain/animation'
+import {
+  CANVAS_CAMERA_IDENTITY,
+  DEFAULT_FOCUS_POINT,
+  IDENTITY,
+  ZOOM_PRESETS,
+  canvasCameraAt,
+  canvasCameraCss,
+  poseAt,
+  poseCss,
+} from '../domain/animation'
 import {
   arrowGeometry,
   fontFamily,
@@ -58,6 +67,7 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
     watermark,
     animation,
     playhead,
+    pickingFocus,
     overlays,
     editing,
     addScreens,
@@ -70,6 +80,10 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
   } = useEditor()
   // The animation pose moves the whole composition; the static rotation tilts each screen.
   const pose = playhead === null ? IDENTITY : poseAt(animation.preset, playhead)
+  // Focus Zoom moves a camera over the whole canvas: background, screens, overlays and watermark alike.
+  const camera = playhead === null ? CANVAS_CAMERA_IDENTITY : canvasCameraAt(animation, playhead)
+  const focusZoom = animation.preset === 'focus-zoom' && playhead === null
+  const focusPoint = animation.focusPoint ?? DEFAULT_FOCUS_POINT
   // The focus only pivots zoom presets; otherwise transforms keep their centered pivot.
   const zoomed = ZOOM_PRESETS.includes(animation.preset)
   const focus = zoomed ? `${animation.focus.x}% ${animation.focus.y}%` : undefined
@@ -259,113 +273,140 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
           }}
         >
           <div ref={stageRef} className="stage" style={{ width, height }}>
-            <div
-              className="layer"
-              style={{
-                background: backgroundCss(background),
-                ...(background.kind === 'image' && background.blur
-                  ? { filter: `blur(${background.blur}px)`, transform: 'scale(1.1)' }
-                  : {}),
-              }}
-            />
-            {pat && (
+            <div className="camera" style={{ transform: canvasCameraCss(camera) }}>
               <div
                 className="layer"
                 style={{
-                  backgroundImage: pat.backgroundImage,
-                  backgroundSize: pat.backgroundSize,
-                  opacity: pat.opacity,
-                  pointerEvents: 'none',
+                  background: backgroundCss(background),
+                  ...(background.kind === 'image' && background.blur
+                    ? { filter: `blur(${background.blur}px)`, transform: 'scale(1.1)' }
+                    : {}),
                 }}
               />
-            )}
-            {sceneBack}
-            {grainLayer && (
-              <div
-                className="layer"
-                style={{
-                  backgroundImage: grainLayer.backgroundImage,
-                  backgroundSize: grainLayer.backgroundSize,
-                  opacity: grainLayer.opacity,
-                  pointerEvents: 'none',
-                }}
-              />
-            )}
-            {hasMedia &&
-              (single ? (
-                // A lone screen keeps the one-device structure: flex-centred, one transform summing pose and rotation.
-                // Realistic 3D devices animate through their WebGL camera instead of flat 2D CSS transforms.
+              {pat && (
                 <div
+                  className="layer"
                   style={{
-                    left: displayRects[0].x - (width - displayRects[0].width) / 2,
-                    top: displayRects[0].y - (height - displayRects[0].height) / 2,
-                    transform: realistic[0] ? undefined : poseCss({ ...pose, rx: tilt(0).x, ry: tilt(0).y, rz: tilt(0).z }),
-                    transformOrigin: realistic[0] ? undefined : focus,
+                    backgroundImage: pat.backgroundImage,
+                    backgroundSize: pat.backgroundSize,
+                    opacity: pat.opacity,
+                    pointerEvents: 'none',
                   }}
-                >
-                  {frame(0)}
-                </div>
-              ) : (
+                />
+              )}
+              {sceneBack}
+              {grainLayer && (
                 <div
+                  className="layer"
                   style={{
-                    position: 'absolute',
-                    left: group.x,
-                    top: group.y,
-                    width: group.width,
-                    height: group.height,
-                    transform: anyRealistic ? undefined : poseCss({ ...pose, rx: 0, ry: 0, rz: 0 }),
-                    transformOrigin: anyRealistic ? undefined : focus,
+                    backgroundImage: grainLayer.backgroundImage,
+                    backgroundSize: grainLayer.backgroundSize,
+                    opacity: grainLayer.opacity,
+                    pointerEvents: 'none',
                   }}
-                >
-                  {screens.map((s, i) => (
-                    <div
-                      key={s.id}
-                      style={{
-                        position: 'absolute',
-                        left: displayRects[i].x - group.x,
-                        top: displayRects[i].y - group.y,
-                        // Nested perspective rotations do not compose, so the pose angles join the static rotation here.
-                        // In mixed 2D+3D scenes, 2D screens take the full 2D pose locally while 3D screens animate in WebGL.
-                        transform: realistic[i]
-                          ? undefined
-                          : anyRealistic
-                            ? poseCss({ ...pose, rx: tilt(i).x, ry: tilt(i).y, rz: tilt(i).z })
-                            : rotationCss(tilt(i)),
-                        transformOrigin: !realistic[i] && anyRealistic ? focus : undefined,
-                      }}
-                    >
-                      {frame(i)}
-                    </div>
+                />
+              )}
+              {hasMedia &&
+                (single ? (
+                  // A lone screen keeps the one-device structure: flex-centred, one transform summing pose and rotation.
+                  // Realistic 3D devices animate through their WebGL camera instead of flat 2D CSS transforms.
+                  <div
+                    style={{
+                      left: displayRects[0].x - (width - displayRects[0].width) / 2,
+                      top: displayRects[0].y - (height - displayRects[0].height) / 2,
+                      transform: realistic[0] ? undefined : poseCss({ ...pose, rx: tilt(0).x, ry: tilt(0).y, rz: tilt(0).z }),
+                      transformOrigin: realistic[0] ? undefined : focus,
+                    }}
+                  >
+                    {frame(0)}
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: group.x,
+                      top: group.y,
+                      width: group.width,
+                      height: group.height,
+                      transform: anyRealistic ? undefined : poseCss({ ...pose, rx: 0, ry: 0, rz: 0 }),
+                      transformOrigin: anyRealistic ? undefined : focus,
+                    }}
+                  >
+                    {screens.map((s, i) => (
+                      <div
+                        key={s.id}
+                        style={{
+                          position: 'absolute',
+                          left: displayRects[i].x - group.x,
+                          top: displayRects[i].y - group.y,
+                          // Nested perspective rotations do not compose, so the pose angles join the static rotation here.
+                          // In mixed 2D+3D scenes, 2D screens take the full 2D pose locally while 3D screens animate in WebGL.
+                          transform: realistic[i]
+                            ? undefined
+                            : anyRealistic
+                              ? poseCss({ ...pose, rx: tilt(i).x, ry: tilt(i).y, rz: tilt(i).z })
+                              : rotationCss(tilt(i)),
+                          transformOrigin: !realistic[i] && anyRealistic ? focus : undefined,
+                        }}
+                      >
+                        {frame(i)}
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              {sceneFront}
+              {/* Overlays sit above the screens and outside the pose wrapper, so animations leave them still. */}
+              {overlays.length > 0 && (
+                <div className="layer" ref={overlayLayer}>
+                  {overlays.map((o) => (
+                    <OverlayView
+                      key={o.id}
+                      overlay={o}
+                      stage={stage}
+                      editing={editing === o.id}
+                      dragOffset={dragPreview?.id === o.id ? { dx: dragPreview.dx, dy: dragPreview.dy } : undefined}
+                      onCommit={(text) => commitEditing(o.id, text)}
+                      onCancel={cancelEditing}
+                    />
                   ))}
                 </div>
-              ))}
-            {sceneFront}
-            {/* Overlays sit above the screens and outside the pose wrapper, so animations leave them still. */}
-            {overlays.length > 0 && (
-              <div className="layer" ref={overlayLayer}>
-                {overlays.map((o) => (
-                  <OverlayView
-                    key={o.id}
-                    overlay={o}
-                    stage={stage}
-                    editing={editing === o.id}
-                    dragOffset={dragPreview?.id === o.id ? { dx: dragPreview.dx, dy: dragPreview.dy } : undefined}
-                    onCommit={(text) => commitEditing(o.id, text)}
-                    onCancel={cancelEditing}
-                  />
-                ))}
-              </div>
-            )}
-            {watermark.text && (
-              <div
-                className={`watermark ${watermark.position}`}
-                style={{ opacity: watermark.opacity / 100, fontSize: width * 0.022 }}
-              >
-                {watermark.text}
-              </div>
-            )}
+              )}
+              {watermark.text && (
+                <div
+                  className={`watermark ${watermark.position}`}
+                  style={{ opacity: watermark.opacity / 100, fontSize: width * 0.022 }}
+                >
+                  {watermark.text}
+                </div>
+              )}
+            </div>
           </div>
         </div>
+        {/* Editor-only Focus Zoom marker and picker live on the mat, outside the exported stage node. */}
+        {focusZoom && (
+          <div
+            className="focus-marker"
+            aria-hidden
+            style={{ left: focusPoint.x * width * fit, top: focusPoint.y * height * fit }}
+          />
+        )}
+        {focusZoom && pickingFocus && (
+          <div
+            className="focus-pick"
+            title="Click to set the Focus Zoom point"
+            onPointerDown={(e) => {
+              const box = e.currentTarget.getBoundingClientRect()
+              const at = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 1000) / 1000
+              set({
+                animation: {
+                  ...animation,
+                  focusPoint: { x: at((e.clientX - box.left) / box.width), y: at((e.clientY - box.top) / box.height) },
+                },
+                pickingFocus: false,
+              })
+            }}
+          />
+        )}
         {(hasMedia || overlays.length > 0) && playhead === null && (
           <SelectionLayer
             fit={fit}
