@@ -5,6 +5,8 @@ import { newOverlay, type Overlay } from '../domain/overlays'
 import { DEFAULT_SETTINGS, pickSettings } from '../domain/project'
 import {
   MAX_SCREENS,
+  hasDesignContent,
+  hasUnsavedDesign,
   hasVideoMedia,
   isVideoMedia,
   toRecord,
@@ -975,5 +977,38 @@ describe('video screens', () => {
     expect(state().media[id].duration).toBe(4)
     await flush()
     expect(state().media[id].duration).toBe(9.5)
+  })
+})
+
+describe('designs without screen media (FS-015)', () => {
+  beforeEach(() => state().newProject())
+
+  it('reports empty canvas as having no content and no unsaved changes', () => {
+    expect(hasDesignContent(state())).toBe(false)
+    expect(hasUnsavedDesign(state())).toBe(false)
+  })
+
+  it('detects overlays as design content and unsaved work even without screen media', () => {
+    state().addOverlay('text')
+    expect(Object.keys(state().media)).toHaveLength(0)
+    expect(hasDesignContent(state())).toBe(true)
+    expect(hasUnsavedDesign(state())).toBe(true)
+  })
+
+  it('detects non-blank watermark text as design content and unsaved work', () => {
+    state().set({ watermark: { ...state().watermark, text: '   ' } })
+    expect(hasDesignContent(state())).toBe(false)
+    expect(hasUnsavedDesign(state())).toBe(true)
+
+    state().newProject()
+    state().set({ watermark: { ...state().watermark, text: '@monkups' } })
+    expect(hasDesignContent(state())).toBe(true)
+    expect(hasUnsavedDesign(state())).toBe(true)
+  })
+
+  it('detects background-only edits as unsaved work via undo history', () => {
+    state().set({ background: { kind: 'solid', color: '#111827' } })
+    expect(hasDesignContent(state())).toBe(false)
+    expect(hasUnsavedDesign(state())).toBe(true)
   })
 })

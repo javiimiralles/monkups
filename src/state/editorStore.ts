@@ -64,6 +64,19 @@ export const hasVideoMedia = (media: Record<string, ScreenMedia>): boolean => Ob
 export const isSupportedScreenFile = (file: File): boolean =>
   file.type.startsWith('image/') || file.type.startsWith('video/')
 
+/** True when the canvas has any user content (screen media, overlays, or watermark text). */
+export const hasDesignContent = (
+  state: Pick<EditorState, 'media' | 'overlays' | 'watermark'>,
+): boolean =>
+  Object.keys(state.media).length > 0 ||
+  state.overlays.length > 0 ||
+  state.watermark.text.trim().length > 0
+
+/** True when discarding the current canvas would lose media, overlays, watermark, or unsaved edits. */
+export const hasUnsavedDesign = (
+  state: Pick<EditorState, 'media' | 'overlays' | 'watermark' | 'past'>,
+): boolean => hasDesignContent(state) || state.past.length > 0
+
 export type Selection = { kind: 'screen' | 'overlay'; id: string } | null
 // Every overlay kind shares the placement keys; kind-specific keys are only sent for overlays of that kind.
 type OverlayPatch = Partial<Omit<Overlay, 'id' | 'kind'>> & Record<string, unknown>
