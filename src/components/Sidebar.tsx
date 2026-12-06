@@ -60,10 +60,12 @@ import {
   type CalloutOverlay,
   type CalloutShape,
   type FontId,
+  type HighlightOverlay,
   type Overlay,
   type OverlayKind,
   type RedactMode,
   type RedactOverlay,
+  type StepOverlay,
   type TextLikeOverlay,
 } from '../domain/overlays'
 import {
@@ -1390,7 +1392,11 @@ const OVERLAY_TITLES: Record<OverlayKind, string> = {
   redact: 'Redact',
   arrow: 'Arrow',
   callout: 'Callout',
+  step: 'Step',
+  highlight: 'Highlight',
 }
+
+const HIGHLIGHT_SWATCHES = ['#facc15', '#4ade80', '#38bdf8', '#fb7185', '#c084fc', '#fb923c'] as const
 
 const REDACT_MODES: { value: RedactMode; label: string }[] = [
   { value: 'blur', label: 'Blur' },
@@ -1437,6 +1443,19 @@ function OverlayIcon({ kind }: { kind: OverlayKind }) {
           <rect x="2.2" y="3.2" width="11.6" height="9.6" rx="2.2" fill="none" stroke="currentColor" strokeWidth="1.5" />
         </svg>
       )
+    case 'step':
+      return (
+        <svg className="overlay-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.4" />
+          <path d="M7 6.2 8.4 5v6" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )
+    case 'highlight':
+      return (
+        <svg className="overlay-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <rect x="2" y="5" width="12" height="6" rx="1.5" fill="currentColor" fillOpacity="0.32" stroke="currentColor" strokeWidth="1.3" />
+        </svg>
+      )
     case 'logo':
       return (
         <svg className="overlay-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
@@ -1469,6 +1488,8 @@ function overlaySummary(o: Overlay): string {
   }
   if (o.kind === 'arrow') return o.curve === 0 ? 'Straight arrow' : 'Curved arrow'
   if (o.kind === 'callout') return o.shape === 'ellipse' ? 'Ellipse highlight' : 'Box highlight'
+  if (o.kind === 'step') return `Step ${o.step}`
+  if (o.kind === 'highlight') return 'Highlighter'
   return o.text.trim().split('\n')[0] || 'Empty text'
 }
 
@@ -1515,6 +1536,14 @@ function TextPanel() {
               <OverlayIcon kind="callout" />
               Callout
             </button>
+            <button type="button" onClick={() => s.addOverlay('step')}>
+              <OverlayIcon kind="step" />
+              Step
+            </button>
+            <button type="button" onClick={() => s.addOverlay('highlight')}>
+              <OverlayIcon kind="highlight" />
+              Highlight
+            </button>
           </div>
         </div>
         <input
@@ -1551,6 +1580,8 @@ function TextPanel() {
           {selected.kind === 'redact' && <RedactFields overlay={selected} />}
           {selected.kind === 'arrow' && <ArrowFields overlay={selected} />}
           {selected.kind === 'callout' && <CalloutFields overlay={selected} />}
+          {selected.kind === 'step' && <StepFields overlay={selected} />}
+          {selected.kind === 'highlight' && <HighlightFields overlay={selected} />}
           {selected.kind === 'logo' && (
             <>
               <button onClick={() => replaceRef.current?.click()}>Replace image</button>
@@ -1746,6 +1777,68 @@ function CalloutFields({ overlay: o }: { overlay: CalloutOverlay }) {
           onChange={(radius) => set({ radius })}
         />
       )}
+    </>
+  )
+}
+
+function StepFields({ overlay: o }: { overlay: StepOverlay }) {
+  const s = useEditor()
+  const set = (patch: Record<string, unknown>) => s.setOverlay(o.id, patch)
+  return (
+    <>
+      <Range
+        label="Step number"
+        value={o.step}
+        min={1}
+        max={99}
+        step={1}
+        onChange={(step) => set({ step })}
+      />
+      <div className="pair">
+        <label className="color">
+          Badge
+          <input type="color" value={o.fill} onChange={(e) => set({ fill: e.target.value })} />
+        </label>
+        <label className="color">
+          Number
+          <input type="color" value={o.color} onChange={(e) => set({ color: e.target.value })} />
+        </label>
+      </div>
+    </>
+  )
+}
+
+function HighlightFields({ overlay: o }: { overlay: HighlightOverlay }) {
+  const s = useEditor()
+  const set = (patch: Record<string, unknown>) => s.setOverlay(o.id, patch)
+  return (
+    <>
+      <div className="swatches" role="group" aria-label="Highlighter presets">
+        {HIGHLIGHT_SWATCHES.map((hex) => (
+          <button
+            key={hex}
+            type="button"
+            className="swatch"
+            style={{ background: hex }}
+            aria-label={`Highlight ${hex}`}
+            aria-pressed={o.color.toLowerCase() === hex}
+            onClick={() => set({ color: hex })}
+          />
+        ))}
+      </div>
+      <label className="color">
+        Color
+        <input type="color" value={o.color} onChange={(e) => set({ color: e.target.value })} />
+      </label>
+      <Range
+        label="Corner radius"
+        unit="px"
+        value={o.radius}
+        min={0}
+        max={60}
+        step={1}
+        onChange={(radius) => set({ radius })}
+      />
     </>
   )
 }

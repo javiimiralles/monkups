@@ -25,8 +25,10 @@ import {
   strokeWidthPx,
   type ArrowOverlay,
   type CalloutOverlay,
+  type HighlightOverlay,
   type Overlay,
   type RedactOverlay,
+  type StepOverlay,
   type TextLikeOverlay,
 } from '../domain/overlays'
 import { rotationCss } from '../domain/styles'
@@ -461,6 +463,8 @@ function overlayLabel(o: Overlay): string {
   if (o.kind === 'redact') return 'Redact'
   if (o.kind === 'arrow') return 'Arrow'
   if (o.kind === 'callout') return 'Callout'
+  if (o.kind === 'step') return `Step ${o.step}`
+  if (o.kind === 'highlight') return 'Highlight'
   return o.text || 'Empty text'
 }
 
@@ -721,6 +725,69 @@ function CalloutView({
   )
 }
 
+function StepView({
+  overlay: o,
+  base,
+  width,
+  fontSize,
+}: {
+  overlay: StepOverlay
+  base: CSSProperties
+  width: number
+  fontSize: number
+}) {
+  const ring = Math.max(2, Math.round(width * 0.06))
+  return (
+    <div
+      data-overlay={o.id}
+      style={{
+        ...base,
+        width,
+        height: width,
+        borderRadius: '50%',
+        backgroundColor: o.fill,
+        color: o.color,
+        fontFamily: fontFamily('hanken-grotesk'),
+        fontSize,
+        fontWeight: 800,
+        fontVariantNumeric: 'tabular-nums',
+        lineHeight: 1,
+        display: 'grid',
+        placeItems: 'center',
+        userSelect: 'none',
+        boxShadow: `0 0 0 ${ring}px rgba(255, 255, 255, 0.9), 0 ${Math.round(width * 0.1)}px ${Math.round(width * 0.28)}px rgba(0, 0, 0, 0.28)`,
+      }}
+    >
+      {o.step}
+    </div>
+  )
+}
+
+function HighlightView({
+  overlay: o,
+  base,
+  width,
+  height,
+}: {
+  overlay: HighlightOverlay
+  base: CSSProperties
+  width: number
+  height: number
+}) {
+  return (
+    <div
+      data-overlay={o.id}
+      style={{
+        ...base,
+        width,
+        height,
+        borderRadius: o.radius,
+        backgroundColor: o.color,
+      }}
+    />
+  )
+}
+
 /** One overlay inside the exported stage; while edited, its text becomes editable in place. */
 function OverlayView({
   overlay: o,
@@ -764,6 +831,12 @@ function OverlayView({
   }
   if (o.kind === 'callout') {
     return <CalloutView overlay={o} stage={stage} base={base} width={px.width} height={px.height!} />
+  }
+  if (o.kind === 'step') {
+    return <StepView overlay={o} base={base} width={px.width} fontSize={px.fontSize!} />
+  }
+  if (o.kind === 'highlight') {
+    return <HighlightView overlay={o} base={base} width={px.width} height={px.height!} />
   }
   const box: CSSProperties =
     o.kind === 'text'

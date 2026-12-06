@@ -116,6 +116,20 @@ const overlay = z.discriminatedUnion('kind', [
     fillOpacity: percent.optional(),
     radius: z.number().min(0).max(120).optional().describe('Corner radius in stage pixels for rectangles'),
   }),
+  z.strictObject({
+    kind: z.literal('step'),
+    ...overlayPlacement,
+    step: z.number().int().min(1).max(99).optional().describe('Step number displayed inside the circular badge'),
+    fill: color.optional().describe('Badge background colour'),
+    color: color.optional().describe('Badge number colour'),
+  }),
+  z.strictObject({
+    kind: z.literal('highlight'),
+    ...overlayPlacement,
+    height: z.number().min(1).max(100).optional().describe('% of stage height'),
+    color: color.optional().describe('Highlighter fill colour'),
+    radius: z.number().min(0).max(120).optional().describe('Corner radius in stage pixels'),
+  }),
 ])
 
 /** What an assistant may change in a design. Images (screens' media, image backgrounds, logos) stay with the user. */

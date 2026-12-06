@@ -86,15 +86,54 @@ export type CalloutOverlay = Placed & {
   radius: number
 }
 
+/** A numbered circular step badge (1, 2, 3...) for tutorials and changelogs. */
+export type StepOverlay = Placed & {
+  kind: 'step'
+  /** Positive integer step number (1..99). */
+  step: number
+  /** Badge fill color (#rrggbb). */
+  fill: string
+  /** Number text color (#rrggbb). */
+  color: string
+}
+
+/** A translucent highlighter marker rectangle for emphasizing UI regions or text. */
+export type HighlightOverlay = Placed & {
+  kind: 'highlight'
+  /** Height in percent of the stage height. */
+  height: number
+  /** Highlighter color (#rrggbb). */
+  color: string
+  /** Corner radius in stage pixels. */
+  radius: number
+}
+
 export type TextLikeOverlay = TextOverlay | ButtonOverlay
-export type AnnotationOverlay = RedactOverlay | ArrowOverlay | CalloutOverlay
-export type Overlay = TextOverlay | ButtonOverlay | LogoOverlay | RedactOverlay | ArrowOverlay | CalloutOverlay
+export type AnnotationOverlay = RedactOverlay | ArrowOverlay | CalloutOverlay | HighlightOverlay
+export type Overlay =
+  | TextOverlay
+  | ButtonOverlay
+  | LogoOverlay
+  | RedactOverlay
+  | ArrowOverlay
+  | CalloutOverlay
+  | StepOverlay
+  | HighlightOverlay
 export type OverlayKind = Overlay['kind']
 export type CreatableOverlayKind = Exclude<OverlayKind, 'logo'>
 
 export const isTextOverlay = (o: Overlay): o is TextLikeOverlay => o.kind === 'text' || o.kind === 'button'
 export const isAnnotationOverlay = (o: Overlay): o is AnnotationOverlay =>
-  o.kind === 'redact' || o.kind === 'arrow' || o.kind === 'callout'
+  o.kind === 'redact' || o.kind === 'arrow' || o.kind === 'callout' || o.kind === 'highlight'
+
+/** Computes the next sequential step number (1..99) based on existing step markers on the canvas. */
+export function nextStepNumber(overlays: readonly Overlay[]): number {
+  let max = 0
+  for (const o of overlays) {
+    if (o.kind === 'step' && Number.isFinite(o.step) && o.step > max) max = Math.floor(o.step)
+  }
+  return Math.min(99, max + 1)
+}
 
 const placed = (x: number, y: number, width: number): Placed => ({
   id: crypto.randomUUID(),
@@ -123,6 +162,8 @@ export function newOverlay(kind: 'button'): ButtonOverlay
 export function newOverlay(kind: 'redact'): RedactOverlay
 export function newOverlay(kind: 'arrow'): ArrowOverlay
 export function newOverlay(kind: 'callout'): CalloutOverlay
+export function newOverlay(kind: 'step'): StepOverlay
+export function newOverlay(kind: 'highlight'): HighlightOverlay
 export function newOverlay(kind: CreatableOverlayKind): Exclude<Overlay, LogoOverlay>
 export function newOverlay(kind: 'logo', image: { src: string; size: MediaSize }): LogoOverlay
 export function newOverlay(kind: OverlayKind, image?: { src: string; size: MediaSize }): Overlay {
@@ -159,6 +200,23 @@ export function newOverlay(kind: OverlayKind, image?: { src: string; size: Media
       fillOpacity: 12,
       radius: 14,
     }
+  if (kind === 'step')
+    return {
+      ...placed(47, 46, 5.5),
+      kind,
+      step: 1,
+      fill: '#ef4444',
+      color: '#ffffff',
+    }
+  if (kind === 'highlight')
+    return {
+      ...placed(33, 46, 34),
+      kind,
+      height: 8,
+      color: '#facc15',
+      radius: 8,
+      opacity: 45,
+    }
   if (kind === 'button')
     return {
       ...placed(8, 62, 40),
@@ -180,21 +238,27 @@ export function newOverlay(kind: OverlayKind, image?: { src: string; size: Media
   return { ...placed(8, 24, 50), ...textStyle, kind }
 }
 
-/** Stage pixels of an overlay. Text and buttons take height from content; logos from aspect; annotations from percent height. */
+/** Stage pixels of an overlay. Text and buttons take height from content; logos from aspect; steps are circular; annotations from percent height. */
 export function overlayPx(o: Overlay, stage: { width: number; height: number }) {
   const width = (o.width / 100) * stage.width
   const height =
     o.kind === 'logo'
       ? (width * o.size.height) / o.size.width
-      : isAnnotationOverlay(o)
-        ? (o.height / 100) * stage.height
-        : undefined
+      : o.kind === 'step'
+        ? width
+        : isAnnotationOverlay(o)
+          ? (o.height / 100) * stage.height
+          : undefined
   return {
     left: (o.x / 100) * stage.width,
     top: (o.y / 100) * stage.height,
     width,
     height,
-    fontSize: isTextOverlay(o) ? (o.size / 100) * stage.width : undefined,
+    fontSize: isTextOverlay(o)
+      ? (o.size / 100) * stage.width
+      : o.kind === 'step'
+        ? Math.round(width * 0.52)
+        : undefined,
   }
 }
 

@@ -1041,3 +1041,27 @@ describe('video trim', () => {
     expect(useEditor.getState().screens[0].trimStart).toBeUndefined()
   })
 })
+
+describe('step markers and highlighter annotations (FS-018)', () => {
+  beforeEach(() => state().newProject())
+
+  it('auto-numbers sequential step overlays on add and duplicate', () => {
+    const id1 = state().addOverlay('step')
+    const id2 = state().addOverlay('step')
+    const id3 = state().duplicateOverlay(id1)
+    const steps = state().overlays.filter((o) => o.kind === 'step')
+    expect(steps.map((o) => o.step)).toEqual([1, 2, 3])
+    expect(id2).toBeTruthy()
+    expect(id3).toBeTruthy()
+  })
+
+  it('adds translucent highlighters and records edits in undo history', () => {
+    const id = state().addOverlay('highlight')
+    const hl = state().overlays.find((o) => o.id === id)
+    expect(hl).toMatchObject({ kind: 'highlight', opacity: 45 })
+    state().setOverlay(id, { color: '#4ade80', radius: 16 })
+    expect(state().overlays.find((o) => o.id === id)).toMatchObject({ color: '#4ade80', radius: 16 })
+    state().undo()
+    expect(state().overlays.find((o) => o.id === id)).toMatchObject({ color: '#facc15', radius: 8 })
+  })
+})
