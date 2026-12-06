@@ -1,6 +1,6 @@
 import { rotationCss } from './styles.ts'
 
-export type AnimationPreset = 'none' | 'zoom-in' | 'zoom-out' | 'pan-down' | 'tilt' | 'pop' | 'float'
+export type AnimationPreset = 'none' | 'zoom-in' | 'zoom-out' | 'pan-down' | 'tilt' | 'pop' | 'float' | 'focus-zoom'
 
 export type Animation = {
   preset: AnimationPreset
@@ -8,6 +8,10 @@ export type Animation = {
   duration: number
   /** Zoom focus in percent of the device box. */
   focus: { x: number; y: number }
+  /** Focus Zoom target as fractions (0..1) of the canvas; defaults to its center. */
+  focusPoint?: { x: number; y: number }
+  /** Focus Zoom peak scale; defaults to DEFAULT_FOCUS_ZOOM. */
+  focusZoom?: number
 }
 
 export const ANIMATION_PRESETS: { id: AnimationPreset; label: string }[] = [
@@ -18,7 +22,13 @@ export const ANIMATION_PRESETS: { id: AnimationPreset; label: string }[] = [
   { id: 'tilt', label: 'Tilt' },
   { id: 'pop', label: 'Pop' },
   { id: 'float', label: 'Float' },
+  { id: 'focus-zoom', label: 'Focus Zoom' },
 ]
+
+export const MIN_FOCUS_ZOOM = 1.2
+export const MAX_FOCUS_ZOOM = 3
+export const DEFAULT_FOCUS_ZOOM = 2
+export const DEFAULT_FOCUS_POINT = { x: 0.5, y: 0.5 }
 
 /** Presets that zoom around the focus point. */
 export const ZOOM_PRESETS: AnimationPreset[] = ['zoom-in', 'zoom-out', 'pop']
@@ -151,6 +161,37 @@ export function poseCss(p: Pose): string {
   const parts = [`translate(${p.tx}%, ${p.ty}%)`, `scale(${p.scale})`]
   if (rotation !== 'none') parts.push(rotation)
   return parts.join(' ')
+}
+
+/** Camera over the whole canvas: scale about its top-left corner, then translate by fractions of the canvas. */
+export type CanvasCamera = { scale: number; tx: number; ty: number }
+
+export const CANVAS_CAMERA_IDENTITY: CanvasCamera = { scale: 1, tx: 0, ty: 0 }
+
+/** Share of the clip spent zooming in, and again zooming out; the rest holds the full zoom. */
+const FOCUS_RAMP = 0.3
+
+/**
+ * Canvas camera at normalized time t: Focus Zoom eases in toward its focus point, holds, then eases back out,
+ * so the clip starts and ends on the untouched canvas. The pan centers the focus point but stops at the
+ * canvas edges, so nothing outside the canvas ever shows. Every other preset leaves the canvas still.
+ */
+export function canvasCameraAt(animation: Animation, t: number): CanvasCamera {
+  if (animation.preset !== 'focus-zoom') return CANVAS_CAMERA_IDENTITY
+  const u = clamp01(t)
+  const amount = easeInOut(clamp01(Math.min(u, 1 - u) / FOCUS_RAMP))
+  if (amount === 0) return CANVAS_CAMERA_IDENTITY
+  const focus = animation.focusPoint ?? DEFAULT_FOCUS_POINT
+  const scale = lerp(1, Math.max(1, animation.focusZoom ?? DEFAULT_FOCUS_ZOOM), amount)
+  // Map the focus to the center (s * f + t = 0.5), keeping the canvas covering the frame (1 - s <= t <= 0).
+  const pan = (f: number) => Math.min(0, Math.max(1 - scale, 0.5 - scale * clamp01(f)))
+  return { scale, tx: pan(focus.x), ty: pan(focus.y) }
+}
+
+/** CSS transform for a canvas camera; pair it with `transform-origin: 0 0` on a wrapper the size of the canvas. */
+export function canvasCameraCss(c: CanvasCamera): string {
+  if (c.scale === 1 && !c.tx && !c.ty) return 'none'
+  return `translate(${c.tx * 100}%, ${c.ty * 100}%) scale(${c.scale})`
 }
 
 /** Normalized sample times for an animation rendered at `fps`, both ends included. */

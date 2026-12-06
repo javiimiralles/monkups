@@ -104,6 +104,8 @@ type EditorState = Settings & {
   project: { id: string; name: string } | null
   /** Normalized animation time while previewing or rendering video; null shows the static design. */
   playhead: number | null
+  /** While true, the next click on the stage sets the Focus Zoom point instead of selecting. */
+  pickingFocus: boolean
   exportFormat: ExportFormat
   exportScale: ExportScale
   /** Previous design snapshots available for undo (oldest to newest). */
@@ -472,6 +474,7 @@ export const useEditor = create<EditorState>((rawSet, get) => {
     ...historyFields(history),
     project: null,
     playhead: null,
+    pickingFocus: false,
     exportFormat: 'png',
     exportScale: 1,
     addScreens: (files) => {

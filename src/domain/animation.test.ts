@@ -5,6 +5,10 @@ import {
   IDENTITY,
   MAX_VIDEO_DURATION,
   MIN_VIDEO_DURATION,
+  CANVAS_CAMERA_IDENTITY,
+  DEFAULT_FOCUS_ZOOM,
+  canvasCameraAt,
+  canvasCameraCss,
   cameraAnimationAt,
   effectiveDuration,
   frameTimes,
@@ -173,3 +177,94 @@ describe('videoTrim', () => {
     expect(videoTrim(Number.NaN, 1, 2)).toEqual({ start: 0, end: 0 })
   })
 })
+
+describe('existing presets', () => {
+  it('keep their pose and 3D camera output unchanged', () => {
+    const old = ['none', 'zoom-in', 'zoom-out', 'pan-down', 'tilt', 'pop', 'float'] as const
+    const sample = old.map((p) => [p, [0, 0.25, 0.5, 1].map((t) => [poseAt(p, t), cameraAnimationAt(p, t)])])
+    expect(JSON.stringify(sample)).toBe(BASELINE)
+  })
+})
+
+describe('canvasCameraAt (Focus Zoom)', () => {
+  const focusZoom = (focusPoint: { x: number; y: number }, focusZoom = 2) => ({
+    preset: 'focus-zoom' as const,
+    duration: 4,
+    focus: { x: 50, y: 50 },
+    focusPoint,
+    focusZoom,
+  })
+  // Where a canvas point lands on screen, as a fraction of the canvas.
+  const project = (c: { scale: number; tx: number; ty: number }, p: { x: number; y: number }) => ({
+    x: c.scale * p.x + c.tx,
+    y: c.scale * p.y + c.ty,
+  })
+
+  it('starts and ends on the untouched canvas', () => {
+    const anim = focusZoom({ x: 0.3, y: 0.6 })
+    expect(canvasCameraAt(anim, 0)).toEqual(CANVAS_CAMERA_IDENTITY)
+    expect(canvasCameraAt(anim, 1)).toEqual(CANVAS_CAMERA_IDENTITY)
+  })
+
+  it('holds the full zoom with the focus point centered through the middle of the clip', () => {
+    const focus = { x: 0.4, y: 0.55 }
+    for (const t of [0.3, 0.5, 0.7]) {
+      const c = canvasCameraAt(focusZoom(focus, 2.5), t)
+      expect(c.scale).toBeCloseTo(2.5)
+      expect(project(c, focus).x).toBeCloseTo(0.5)
+      expect(project(c, focus).y).toBeCloseTo(0.5)
+    }
+  })
+
+  it('clamps the pan so no edge past the canvas shows', () => {
+    for (const focus of [{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 0.05, y: 0.95 }]) {
+      for (const t of [0.1, 0.2, 0.5, 0.85]) {
+        const c = canvasCameraAt(focusZoom(focus, 3), t)
+        // The canvas corners must stay at or beyond the visible frame.
+        expect(c.tx).toBeLessThanOrEqual(1e-9)
+        expect(c.ty).toBeLessThanOrEqual(1e-9)
+        expect(c.scale + c.tx).toBeGreaterThanOrEqual(1 - 1e-9)
+        expect(c.scale + c.ty).toBeGreaterThanOrEqual(1 - 1e-9)
+      }
+    }
+    const corner = canvasCameraAt(focusZoom({ x: 0, y: 0 }), 0.5)
+    expect(corner).toEqual({ scale: 2, tx: 0, ty: 0 })
+  })
+
+  it('eases in, holds, then eases out symmetrically', () => {
+    const scale = (t: number) => canvasCameraAt(focusZoom({ x: 0.5, y: 0.5 }), t).scale
+    expect(scale(0.03) - scale(0)).toBeLessThan(scale(0.16) - scale(0.13))
+    expect(scale(0.1)).toBeLessThan(scale(0.2))
+    expect(scale(0.8)).toBeGreaterThan(scale(0.9))
+    expect(scale(0.15)).toBeCloseTo(scale(0.85))
+  })
+
+  it('defaults focus to the center at 2x for projects saved without them', () => {
+    const c = canvasCameraAt({ preset: 'focus-zoom', duration: 4, focus: { x: 50, y: 50 } }, 0.5)
+    expect(c.scale).toBeCloseTo(DEFAULT_FOCUS_ZOOM)
+    expect(DEFAULT_FOCUS_ZOOM).toBe(2)
+    expect(project(c, { x: 0.5, y: 0.5 }).x).toBeCloseTo(0.5)
+  })
+
+  it('leaves the canvas still for every other preset', () => {
+    for (const p of ANIMATION_PRESETS.filter((a) => a.id !== 'focus-zoom')) {
+      expect(canvasCameraAt({ ...focusZoom({ x: 0.1, y: 0.1 }), preset: p.id }, 0.5)).toEqual(CANVAS_CAMERA_IDENTITY)
+    }
+  })
+
+  it('does not move the device pose or the 3D camera, which zoom with the canvas', () => {
+    expect(poseAt('focus-zoom', 0.5)).toEqual(IDENTITY)
+    expect(cameraAnimationAt('focus-zoom', 0.5)).toEqual(CAMERA_ANIMATION_IDENTITY)
+  })
+})
+
+describe('canvasCameraCss', () => {
+  it('is none at rest and translates then scales from the top-left otherwise', () => {
+    expect(canvasCameraCss(CANVAS_CAMERA_IDENTITY)).toBe('none')
+    expect(canvasCameraCss({ scale: 2, tx: -0.25, ty: -0.5 })).toBe('translate(-25%, -50%) scale(2)')
+  })
+})
+
+// Output of the presets before Focus Zoom was added.
+const BASELINE =
+  '[["none",[[{"scale":1,"tx":0,"ty":0,"rx":0,"ry":0,"rz":0},{"dAzimuth":0,"dElevation":0,"dFov":0,"zoom":1,"dLidAngle":0}],[{"scale":1,"tx":0,"ty":0,"rx":0,"ry":0,"rz":0},{"dAzimuth":0,"dElevation":0,"dFov":0,"zoom":1,"dLidAngle":0}],[{"scale":1,"tx":0,"ty":0,"rx":0,"ry":0,"rz":0},{"dAzimuth":0,"dElevation":0,"dFov":0,"zoom":1,"dLidAngle":0}],[{"scale":1,"tx":0,"ty":0,"rx":0,"ry":0,"rz":0},{"dAzimuth":0,"dElevation":0,"dFov":0,"zoom":1,"dLidAngle":0}]]],["zoom-in",[[{"scale":1,"tx":0,"ty":0,"rx":0,"ry":0,"rz":0},{"dAzimuth":0,"dElevation":0,"dFov":0,"zoom":1,"dLidAngle":0}],[{"scale":1.0375,"tx":0,"ty":0,"rx":0,"ry":0,"rz":0},{"dAzimuth":-0.875,"dElevation":0.25,"dFov":-0.25,"zoom":1.02375,"dLidAngle":0}],[{"scale":1.3,"tx":0,"ty":0,"rx":0,"ry":0,"rz":0},{"dAzimuth":-7,"dElevation":2,"dFov":-2,"zoom":1.19,"dLidAngle":0}],[{"scale":1.6,"tx":0,"ty":0,"rx":0,"ry":0,"rz":0},{"dAzimuth":-14,"dElevation":4,"dFov":-4,"zoom":1.38,"dLidAngle":0}]]],["zoom-out",[[{"scale":1.6,"tx":0,"ty":0,"rx":0,"ry":0,"rz":0},{"dAzimuth":14,"dElevation":4,"dFov":-4,"zoom":1.38,"dLidAngle":0}],[{"scale":1.5625,"tx":0,"ty":0,"rx":0,"ry":0,"rz":0},{"dAzimuth":13.125,"dElevation":3.75,"dFov":-3.75,"zoom":1.35625,"dLidAngle":0}],[{"scale":1.3,"tx":0,"ty":0,"rx":0,"ry":0,"rz":0},{"dAzimuth":7,"dElevation":2,"dFov":-2,"zoom":1.19,"dLidAngle":0}],[{"scale":1,"tx":0,"ty":0,"rx":0,"ry":0,"rz":0},{"dAzimuth":0,"dElevation":0,"dFov":0,"zoom":1,"dLidAngle":0}]]],["pan-down",[[{"scale":1.5,"tx":0,"ty":25,"rx":0,"ry":0,"rz":0},{"dAzimuth":-6,"dElevation":22,"dFov":0,"zoom":1.22,"dLidAngle":0}],[{"scale":1.5,"tx":0,"ty":21.875,"rx":0,"ry":0,"rz":0},{"dAzimuth":-5.25,"dElevation":19.75,"dFov":0,"zoom":1.22,"dLidAngle":0}],[{"scale":1.5,"tx":0,"ty":0,"rx":0,"ry":0,"rz":0},{"dAzimuth":0,"dElevation":4,"dFov":0,"zoom":1.22,"dLidAngle":0}],[{"scale":1.5,"tx":0,"ty":-25,"rx":0,"ry":0,"rz":0},{"dAzimuth":6,"dElevation":-14,"dFov":0,"zoom":1.22,"dLidAngle":0}]]],["tilt",[[{"scale":1,"tx":0,"ty":0,"rx":0,"ry":0,"rz":0},{"dAzimuth":0,"dElevation":0,"dFov":0,"zoom":1,"dLidAngle":0}],[{"scale":1,"tx":0,"ty":0,"rx":0.75,"ry":-1.25,"rz":0.25},{"dAzimuth":-1.75,"dElevation":0.75,"dFov":0.1875,"zoom":0.99625,"dLidAngle":0}],[{"scale":1,"tx":0,"ty":0,"rx":6,"ry":-10,"rz":2},{"dAzimuth":-14,"dElevation":6,"dFov":1.5,"zoom":0.97,"dLidAngle":0}],[{"scale":1,"tx":0,"ty":0,"rx":12,"ry":-20,"rz":4},{"dAzimuth":-28,"dElevation":12,"dFov":3,"zoom":0.94,"dLidAngle":0}]]],["pop",[[{"scale":0.6000000000000001,"tx":0,"ty":0,"rx":0,"ry":0,"rz":0},{"dAzimuth":-24,"dElevation":12,"dFov":4,"zoom":0.6800000000000002,"dLidAngle":-34}],[{"scale":0.9269638750000001,"tx":0,"ty":0,"rx":0,"ry":0,"rz":0},{"dAzimuth":-10.125,"dElevation":5.0625,"dFov":1.6875,"zoom":0.9415711,"dLidAngle":-14.34375}],[{"scale":1.035079,"tx":0,"ty":0,"rx":0,"ry":0,"rz":0},{"dAzimuth":-3,"dElevation":1.5,"dFov":0.5,"zoom":1.0280632,"dLidAngle":-4.25}],[{"scale":1,"tx":0,"ty":0,"rx":0,"ry":0,"rz":0},{"dAzimuth":0,"dElevation":0,"dFov":0,"zoom":1,"dLidAngle":0}]]],["float",[[{"scale":1,"tx":0,"ty":0,"rx":0,"ry":0,"rz":0},{"dAzimuth":0,"dElevation":0,"dFov":0,"zoom":1,"dLidAngle":0}],[{"scale":1,"tx":0,"ty":-3,"rx":0,"ry":0,"rz":1.5},{"dAzimuth":8,"dElevation":1.9999999999999998,"dFov":0,"zoom":0.985,"dLidAngle":0}],[{"scale":1,"tx":0,"ty":-3.6739403974420594e-16,"rx":0,"ry":0,"rz":1.8369701987210297e-16},{"dAzimuth":9.797174393178826e-16,"dElevation":4,"dFov":0,"zoom":0.97,"dLidAngle":0}],[{"scale":1,"tx":0,"ty":7.347880794884119e-16,"rx":0,"ry":0,"rz":-3.6739403974420594e-16},{"dAzimuth":-1.959434878635765e-15,"dElevation":0,"dFov":0,"zoom":1,"dLidAngle":0}]]]]'

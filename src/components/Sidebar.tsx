@@ -2,7 +2,11 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { alignRectDelta, computeScreenRects, type AlignEdge } from '../domain/alignment'
 import {
   ANIMATION_PRESETS,
+  DEFAULT_FOCUS_POINT,
+  DEFAULT_FOCUS_ZOOM,
   DEFAULT_VIDEO_DURATION,
+  MAX_FOCUS_ZOOM,
+  MIN_FOCUS_ZOOM,
   MIN_TRIM_LENGTH,
   ZOOM_PRESETS,
   effectiveDuration,
@@ -1405,7 +1409,7 @@ function ExtrasPanel() {
           cols={3}
           value={anim.preset}
           options={ANIMATION_PRESETS.map((a) => ({ value: a.id, label: a.label }))}
-          onChange={(preset) => s.set({ animation: { ...anim, preset } })}
+          onChange={(preset) => s.set({ animation: { ...anim, preset }, pickingFocus: false })}
         />
         <Range
           label="Duration"
@@ -1429,6 +1433,38 @@ function ExtrasPanel() {
             onChange={(v) => s.set({ animation: { ...anim, focus: { ...anim.focus, [axis]: v } } })}
           />
         ))}
+        {anim.preset === 'focus-zoom' && (
+          <>
+            {(['x', 'y'] as const).map((axis) => (
+              <Range
+                key={axis}
+                label={`Focus point ${axis.toUpperCase()}`}
+                unit="%"
+                value={Math.round((anim.focusPoint ?? DEFAULT_FOCUS_POINT)[axis] * 100)}
+                min={0}
+                max={100}
+                onChange={(v) =>
+                  s.set({
+                    animation: { ...anim, focusPoint: { ...(anim.focusPoint ?? DEFAULT_FOCUS_POINT), [axis]: v / 100 } },
+                  })
+                }
+              />
+            ))}
+            <Range
+              label="Focus zoom"
+              format={(v) => `${v.toFixed(1)}×`}
+              value={anim.focusZoom ?? DEFAULT_FOCUS_ZOOM}
+              min={MIN_FOCUS_ZOOM}
+              max={MAX_FOCUS_ZOOM}
+              step={0.1}
+              onChange={(focusZoom) => s.set({ animation: { ...anim, focusZoom } })}
+            />
+            <button type="button" aria-pressed={s.pickingFocus} onClick={() => s.set({ pickingFocus: !s.pickingFocus })}>
+              {s.pickingFocus ? 'Click the canvas…' : 'Pick on canvas'}
+            </button>
+            <p className="hint">Zooms in, holds, then zooms back out around the marked point.</p>
+          </>
+        )}
       </Group>
     </>
   )

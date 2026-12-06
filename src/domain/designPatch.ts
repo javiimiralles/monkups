@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ANIMATION_PRESETS } from './animation.ts'
+import { ANIMATION_PRESETS, MAX_FOCUS_ZOOM, MIN_FOCUS_ZOOM } from './animation.ts'
 import { DEVICES } from './devices.ts'
 import { LAYOUT_PRESETS } from './layout.ts'
 import { FONTS, newOverlay, type Overlay } from './overlays.ts'
@@ -167,6 +167,11 @@ export const DesignPatchSchema = z.strictObject({
       preset: ids(ANIMATION_PRESETS),
       duration: z.number().min(1).max(20),
       focus: z.strictObject({ x: percent, y: percent }),
+      focusPoint: z
+        .strictObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) })
+        .optional()
+        .describe('Focus Zoom target as fractions (0-1) of the canvas, e.g. a button to zoom into'),
+      focusZoom: z.number().min(MIN_FOCUS_ZOOM).max(MAX_FOCUS_ZOOM).optional().describe('Focus Zoom peak scale'),
     })
     .optional(),
   overlays: z

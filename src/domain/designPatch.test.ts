@@ -14,6 +14,16 @@ const design: Settings = {
 const parse = (input: unknown) => DesignPatchSchema.parse(input)
 
 describe('DesignPatchSchema', () => {
+  it('accepts a Focus Zoom point and amount and bounds them', () => {
+    const animation = { preset: 'focus-zoom', duration: 4, focus: { x: 50, y: 50 }, focusPoint: { x: 0.8, y: 0.25 }, focusZoom: 2.5 }
+    expect(applyDesignPatch(design, parse({ animation })).animation).toEqual(animation)
+    // Older patches without the new fields still apply.
+    expect(DesignPatchSchema.safeParse({ animation: { preset: 'zoom-in', duration: 4, focus: { x: 50, y: 50 } } }).success).toBe(true)
+    expect(DesignPatchSchema.safeParse({ animation: { ...animation, focusPoint: { x: 1.2, y: 0.5 } } }).success).toBe(false)
+    expect(DesignPatchSchema.safeParse({ animation: { ...animation, focusZoom: 1 } }).success).toBe(false)
+    expect(DesignPatchSchema.safeParse({ animation: { ...animation, focusZoom: 3.5 } }).success).toBe(false)
+  })
+
   it('rejects unknown devices, keys and colours', () => {
     expect(DesignPatchSchema.safeParse({ screens: [{ deviceId: 'nokia' }] }).success).toBe(false)
     expect(DesignPatchSchema.safeParse({ wallpaper: 'red' }).success).toBe(false)
