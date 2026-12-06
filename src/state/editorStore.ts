@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { DEFAULT_VIDEO_DURATION } from '../domain/animation'
+import { DEFAULT_VIDEO_DURATION, videoTrim } from '../domain/animation'
 import {
   clearHistory,
   collectHistoryBlobUrls,
@@ -61,6 +61,14 @@ export type ScreenMedia = { url: string; size: MediaSize; kind?: MediaKind; dura
 
 export const isVideoMedia = (m?: ScreenMedia): boolean => m?.kind === 'video'
 export const hasVideoMedia = (media: Record<string, ScreenMedia>): boolean => Object.values(media).some(isVideoMedia)
+/** Trimmed clip length of each video screen, in screen order; drives the video-only export length. */
+export const trimmedVideoDurations = (screens: ScreenSettings[], media: Record<string, ScreenMedia>): number[] =>
+  screens.flatMap((s) => {
+    const m = media[s.id]
+    if (!isVideoMedia(m)) return []
+    const { start, end } = videoTrim(m!.duration ?? DEFAULT_VIDEO_DURATION, s.trimStart, s.trimEnd)
+    return [end - start]
+  })
 export const isSupportedScreenFile = (file: File): boolean =>
   file.type.startsWith('image/') || file.type.startsWith('video/')
 
@@ -147,6 +155,8 @@ const CONTINUOUS_SCREEN_KEYS = new Set([
   'mediaPosX',
   'mediaPosY',
   'mediaZoom',
+  'trimStart',
+  'trimEnd',
 ])
 const CONTINUOUS_OVERLAY_KEYS = new Set([
   'x',

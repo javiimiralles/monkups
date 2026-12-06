@@ -10,6 +10,7 @@ import {
   hasVideoMedia,
   isVideoMedia,
   toRecord,
+  trimmedVideoDurations,
   useEditor,
 } from './editorStore'
 
@@ -1010,5 +1011,33 @@ describe('designs without screen media (FS-015)', () => {
     state().set({ background: { kind: 'solid', color: '#111827' } })
     expect(hasDesignContent(state())).toBe(false)
     expect(hasUnsavedDesign(state())).toBe(true)
+  })
+})
+
+describe('video trim', () => {
+  const size = { width: 100, height: 200 }
+
+  it('derives export lengths from trimmed video screens and ignores images', () => {
+    const screens = [
+      { ...DEFAULT_SETTINGS.screens[0], id: 'a', trimStart: 1, trimEnd: 3.5 },
+      { ...DEFAULT_SETTINGS.screens[0], id: 'b' },
+      { ...DEFAULT_SETTINGS.screens[0], id: 'c' },
+    ]
+    const media = {
+      a: { url: 'blob:a', size, kind: 'video' as const, duration: 8 },
+      b: { url: 'blob:b', size, kind: 'video' as const, duration: 6 },
+      c: { url: 'blob:c', size, kind: 'image' as const },
+    }
+    expect(trimmedVideoDurations(screens, media)).toEqual([2.5, 6])
+  })
+
+  it('records trim edits in undo history and saves them with the project', async () => {
+    useEditor.getState().newProject()
+    const id = useEditor.getState().screens[0].id
+    useEditor.getState().setScreen(id, { trimStart: 1, trimEnd: 3 })
+    expect(useEditor.getState().screens[0]).toMatchObject({ trimStart: 1, trimEnd: 3 })
+    expect((await toRecord('p', 'P')).settings.screens[0]).toMatchObject({ trimStart: 1, trimEnd: 3 })
+    useEditor.getState().undo()
+    expect(useEditor.getState().screens[0].trimStart).toBeUndefined()
   })
 })

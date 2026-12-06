@@ -3,7 +3,7 @@ import { BatchExportModal } from './components/BatchExportModal'
 import { Library, confirmDiscard, type LibraryTab } from './components/Library'
 import { Sidebar } from './components/Sidebar'
 import { Stage } from './components/Stage'
-import { DEFAULT_VIDEO_DURATION, effectiveDuration } from './domain/animation'
+import { effectiveDuration } from './domain/animation'
 import { frameSize, ratioDisplayLabel } from './domain/scene'
 import { copyImage, downloadImage } from './export/exportImage'
 import { startAutosave } from './services/autosave'
@@ -12,8 +12,8 @@ import {
   hasVideoMedia,
   isSupportedScreenFile,
   isVideoFormat,
-  isVideoMedia,
   selectedScreenId,
+  trimmedVideoDurations,
   useEditor,
   type ExportFormat,
 } from './state/editorStore'
@@ -36,6 +36,7 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
 export function App() {
   const {
     media,
+    screens,
     exportFormat,
     exportScale,
     project,
@@ -56,10 +57,7 @@ export function App() {
   const animated = animation.preset !== 'none'
   const hasVideo = hasVideoMedia(media)
   const canVideoExport = animated || hasVideo
-  const videoDurations = Object.values(media)
-    .filter(isVideoMedia)
-    .map((m) => m.duration ?? DEFAULT_VIDEO_DURATION)
-  const exportDuration = effectiveDuration(animation, videoDurations)
+  const exportDuration = effectiveDuration(animation, trimmedVideoDurations(screens, media))
   const video = isVideoFormat(exportFormat)
   const [library, setLibrary] = useState<LibraryTab | null>(null)
   const [batchOpen, setBatchOpen] = useState(false)

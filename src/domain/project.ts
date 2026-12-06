@@ -46,6 +46,9 @@ export type ScreenSettings = {
   mediaPosY?: number
   /** Screenshot zoom factor, 1..3 (default 1). */
   mediaZoom?: number
+  /** Video trim in seconds; playback and export loop inside [trimStart, trimEnd] (full clip when omitted). */
+  trimStart?: number
+  trimEnd?: number
 }
 
 export const MAX_SCREENS = 6

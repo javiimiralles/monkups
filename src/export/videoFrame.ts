@@ -1,17 +1,30 @@
+import { videoTrim } from '../domain/animation'
+import type { ScreenSettings } from '../domain/project'
+
 const DEFAULT_SEEK_TIMEOUT_MS = 1500
 
+export type ScreenTrim = Pick<ScreenSettings, 'trimStart' | 'trimEnd'>
+
 /**
- * Computes the looped playback timestamp inside [0, duration) for an elapsed time in seconds.
- * Exact multiples of `duration` land on the final valid frame instead of snapping back to 0.
+ * Computes the looped playback timestamp inside the trimmed range [start, end) (the whole clip by default)
+ * for an elapsed time in seconds. Exact multiples of the clip length land on its final valid frame.
  */
-export function loopedVideoTime(timeSec: number, duration: number): number {
-  if (!Number.isFinite(timeSec) || timeSec <= 0) return 0
-  if (!Number.isFinite(duration) || duration <= 0) return 0
+export function loopedVideoTime(timeSec: number, duration: number, trim: ScreenTrim = {}): number {
+  const { start, end } = videoTrim(duration, trim.trimStart, trim.trimEnd)
+  const length = end - start
+  if (!Number.isFinite(timeSec) || timeSec <= 0 || length <= 0) return start
   // Avoid landing at exact EOF where some decoders produce an empty frame.
-  const maxSafe = Math.max(0, duration - 1 / 60)
-  const mod = timeSec % duration
-  if (mod === 0) return maxSafe
-  return Math.min(mod, maxSafe)
+  const maxSafe = Math.max(0, length - 1 / 60)
+  const mod = timeSec % length
+  return start + (mod === 0 ? maxSafe : Math.min(mod, maxSafe))
+}
+
+/** Keeps live (non-export) playback inside the trimmed range; call it on `timeupdate`. */
+export function keepInTrim(video: HTMLVideoElement, trim: ScreenTrim): void {
+  if (trim.trimStart === undefined && trim.trimEnd === undefined) return
+  const { start, end } = videoTrim(video.duration, trim.trimStart, trim.trimEnd)
+  if (end <= 0) return
+  if (video.currentTime < start || video.currentTime >= end) video.currentTime = start
 }
 
 /** Waits until `video` has decoded current frame data (`readyState >= 2`), with a safe timeout fallback. */
@@ -35,15 +48,16 @@ export function waitForVideoFrame(video: HTMLVideoElement, timeoutMs = DEFAULT_S
   })
 }
 
-/** Seeks `video` to the looped timestamp for `timeSec` and waits for the decoded frame, never hanging. */
+/** Seeks `video` to the looped (and trimmed) timestamp for `timeSec` and waits for the decoded frame, never hanging. */
 export async function seekVideoFrame(
   video: HTMLVideoElement,
   timeSec: number,
   timeoutMs = DEFAULT_SEEK_TIMEOUT_MS,
+  trim: ScreenTrim = {},
 ): Promise<void> {
   video.pause()
   await waitForVideoFrame(video, timeoutMs)
-  const target = loopedVideoTime(timeSec, video.duration)
+  const target = loopedVideoTime(timeSec, video.duration, trim)
   if (Math.abs(video.currentTime - target) < 0.005 && video.readyState >= 2) return
 
   await new Promise<void>((resolve) => {

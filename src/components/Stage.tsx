@@ -140,6 +140,7 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
           mediaPosX={s.mediaPosX}
           mediaPosY={s.mediaPosY}
           mediaZoom={s.mediaZoom}
+          trim={s}
           width={rects[i].width}
           height={rects[i].height}
         />
@@ -164,7 +165,7 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
       >
         {item ? (
           isVideoMedia(item) ? (
-            <ScreenVideo src={item.url} alt={`Screen ${i + 1}`} playhead={playhead} style={mediaStyle} />
+            <ScreenVideo src={item.url} alt={`Screen ${i + 1}`} playhead={playhead} style={mediaStyle} trim={s} />
           ) : (
             <img src={item.url} alt={`Screen ${i + 1}`} className="media" style={mediaStyle} />
           )

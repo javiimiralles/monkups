@@ -13,7 +13,7 @@ import {
 } from '../render3d/angles'
 import type { DeviceRenderer, RenderOptions } from '../render3d/renderer'
 import { DISPLAY_RATIO, beforeCapture, beforeFrame } from '../export/captureHooks'
-import { seekVideoFrame, waitForVideoFrame } from '../export/videoFrame'
+import { keepInTrim, seekVideoFrame, waitForVideoFrame, type ScreenTrim } from '../export/videoFrame'
 import type { MediaKind } from '../state/editorStore'
 
 type Props = {
@@ -39,6 +39,8 @@ type Props = {
   mediaPosX?: number
   mediaPosY?: number
   mediaZoom?: number
+  /** Video trim; playback and export loop inside it. */
+  trim?: ScreenTrim
   /** Size in stage pixels; the canvas fills it. */
   width: number
   height: number
@@ -72,6 +74,7 @@ export function Device3D({
   mediaPosX,
   mediaPosY,
   mediaZoom,
+  trim = {},
   width,
   height,
 }: Props) {
@@ -86,6 +89,8 @@ export function Device3D({
     screenReady: Promise.resolve(),
     stopLoop: null as (() => void) | null,
   })
+  const trimRef = useRef(trim)
+  trimRef.current = trim
   const animated = playhead !== null && animationPreset !== 'none'
   const preset = presetAngles(model, angle)
   const baseCamera: CameraAngles = {
@@ -217,7 +222,7 @@ export function Device3D({
       if (disposed || !l.video) return
       await Promise.all([l.rendererReady, l.screenReady])
       if (disposed || !l.video) return
-      await seekVideoFrame(l.video, timeSec)
+      await seekVideoFrame(l.video, timeSec, undefined, trimRef.current)
       draw(true)
     })
     return () => {
@@ -249,6 +254,9 @@ export function Device3D({
       video.playsInline = true
       video.preload = 'auto'
       video.src = src
+      video.ontimeupdate = () => {
+        if (!l.capturing) keepInTrim(video, trimRef.current)
+      }
       l.video = video
       l.screenReady = waitForVideoFrame(video).then(() => {
         if (stale) return
