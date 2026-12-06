@@ -41,6 +41,7 @@ import {
 } from '../state/editorStore'
 import { LAYOUT_PRESETS } from '../domain/layout'
 import type { MediaFit, ScreenSettings } from '../domain/project'
+import { browserRecorderEnv, isScreenRecordingSupported, startScreenRecording, type Recording } from '../services/screenRecorder'
 import {
   ANGLE_PRESETS,
   DEFAULT_LID_ANGLE,
@@ -364,6 +365,56 @@ function VideoTrim({ screen, duration }: { screen: ScreenSettings; duration: num
   )
 }
 
+/** Records a tab or window and drops the clip into a screen, the same way a pasted file is placed. */
+function RecordScreenButton() {
+  const [recording, setRecording] = useState<Recording | null>(null)
+  const [starting, setStarting] = useState(false)
+  const [elapsed, setElapsed] = useState(0)
+  const env = browserRecorderEnv()
+  const supported = isScreenRecordingSupported(env)
+
+  useEffect(() => {
+    if (!recording) return
+    const started = Date.now()
+    setElapsed(0)
+    const timer = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 500)
+    return () => clearInterval(timer)
+  }, [recording])
+
+  // Leaving the editor mid-recording must not keep the capture running.
+  useEffect(() => () => recording?.stop(), [recording])
+
+  const start = async () => {
+    setStarting(true)
+    const rec = await startScreenRecording(env, (file) => {
+      setRecording(null)
+      if (!file) return
+      const { screens, media, selection, addScreens, replaceScreenMedia } = useEditor.getState()
+      const selected = selectedScreenId(selection)
+      if (screens.length >= MAX_SCREENS && selected && media[selected]) replaceScreenMedia(selected, file)
+      else addScreens([file])
+    })
+    setStarting(false)
+    setRecording(rec)
+  }
+
+  const mm = Math.floor(elapsed / 60)
+  const ss = String(elapsed % 60).padStart(2, '0')
+  return recording ? (
+    <button className="danger" aria-live="polite" onClick={() => recording.stop()}>
+      Stop recording · {mm}:{ss}
+    </button>
+  ) : (
+    <button
+      disabled={!supported || starting}
+      title={supported ? 'Record a tab or window into a screen' : 'Screen recording is not supported in this browser'}
+      onClick={start}
+    >
+      Record screen
+    </button>
+  )
+}
+
 /** The screenshots or videos on the canvas: pick one to edit, add more, replace, remove or reorder. */
 function ScreensGroup() {
   const s = useEditor()
@@ -450,6 +501,9 @@ function ScreensGroup() {
         >
           Remove
         </button>
+      </div>
+      <div className="row-actions">
+        <RecordScreenButton />
       </div>
       <input
         ref={addRef}
