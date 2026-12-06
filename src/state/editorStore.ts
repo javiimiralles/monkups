@@ -10,7 +10,7 @@ import {
   undoHistory,
   type History,
 } from '../domain/history'
-import { isTextOverlay, newOverlay, type CreatableOverlayKind, type Overlay } from '../domain/overlays'
+import { isTextOverlay, newOverlay, nextStepNumber, type CreatableOverlayKind, type Overlay } from '../domain/overlays'
 import {
   DEFAULT_SETTINGS,
   MAX_SCREENS,
@@ -181,6 +181,7 @@ const CONTINUOUS_OVERLAY_KEYS = new Set([
   'intensity',
   'strokeWidth',
   'curve',
+  'step',
 ])
 
 const hasSettingsPatch = (patch: Partial<EditorState>) => Object.keys(patch).some((k) => SETTINGS_KEYS.has(k))
@@ -543,7 +544,8 @@ export const useEditor = create<EditorState>((rawSet, get) => {
       setState({ background: { kind: 'image', url: URL.createObjectURL(file), blur: 0 } }, { record: true })
     },
     addOverlay: (kind) => {
-      const overlay = newOverlay(kind)
+      const overlay =
+        kind === 'step' ? { ...newOverlay('step'), step: nextStepNumber(get().overlays) } : newOverlay(kind)
       addOverlays(overlay)
       return overlay.id
     },
@@ -582,10 +584,14 @@ export const useEditor = create<EditorState>((rawSet, get) => {
       )
     },
     duplicateOverlay: (id) => {
-      const source = get().overlays.find((o) => o.id === id)
+      const { overlays } = get()
+      const source = overlays.find((o) => o.id === id)
       if (!source) return
-      // Offset the copy so it does not hide exactly over the original; a logo copy shares its image URL.
-      const copy = { ...source, id: crypto.randomUUID(), x: source.x + 2, y: source.y + 2 }
+      // Offset the copy so it does not hide exactly over the original; step badges auto-increment.
+      const copy: Overlay =
+        source.kind === 'step'
+          ? { ...source, id: crypto.randomUUID(), x: source.x + 2, y: source.y + 2, step: nextStepNumber(overlays) }
+          : { ...source, id: crypto.randomUUID(), x: source.x + 2, y: source.y + 2 }
       addOverlays(copy)
       return copy.id
     },

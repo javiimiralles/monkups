@@ -7,6 +7,7 @@ import {
   isTextOverlay,
   mixHex,
   newOverlay,
+  nextStepNumber,
   overlayPx,
   redactBlurPx,
   redactPixelCellPx,
@@ -212,9 +213,38 @@ describe('overlays in settings', () => {
     expect(restoreSettings(phase6).overlays).toEqual([])
   })
 
-  it('keeps saved overlays including annotations', () => {
-    const overlays = [newOverlay('text'), newOverlay('redact'), newOverlay('arrow'), newOverlay('callout')]
+  it('keeps saved overlays including annotations, step markers, and highlighters', () => {
+    const overlays = [
+      newOverlay('text'),
+      newOverlay('redact'),
+      newOverlay('arrow'),
+      newOverlay('callout'),
+      newOverlay('step'),
+      newOverlay('highlight'),
+    ]
     expect(restoreSettings({ overlays }).overlays).toEqual(overlays)
+  })
+
+  it('creates circular step badges and translucent highlighters with proper geometry and auto-numbering', () => {
+    const step = newOverlay('step')
+    const highlight = newOverlay('highlight')
+
+    expect(step).toMatchObject({ kind: 'step', step: 1, opacity: 100 })
+    expect(isAnnotationOverlay(step)).toBe(false)
+    expect(isTextOverlay(step)).toBe(false)
+    const stepPx = overlayPx({ ...step, x: 10, y: 20, width: 10 }, { width: 1000, height: 2000 })
+    expect(stepPx).toEqual({ left: 100, top: 400, width: 100, height: 100, fontSize: 52 })
+
+    expect(highlight).toMatchObject({ kind: 'highlight', opacity: 45 })
+    expect(highlight.height).toBeGreaterThan(0)
+    expect(isAnnotationOverlay(highlight)).toBe(true)
+    const hlPx = overlayPx({ ...highlight, x: 10, y: 25, width: 30, height: 10 }, { width: 1600, height: 1000 })
+    expect(hlPx).toEqual({ left: 160, top: 250, width: 480, height: 100, fontSize: undefined })
+
+    expect(nextStepNumber([])).toBe(1)
+    expect(nextStepNumber([highlight, { ...step, step: 1 }])).toBe(2)
+    expect(nextStepNumber([{ ...step, step: 2 }, { ...step, step: 5 }])).toBe(6)
+    expect(nextStepNumber([{ ...step, step: 99 }])).toBe(99)
   })
 
   it('keeps the current overlays when a template has none, and replaces them when it brings its own', () => {
