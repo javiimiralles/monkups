@@ -3,7 +3,7 @@ import type { ProjectRecord } from '../domain/project'
 import { archiveFilename, parseProjectArchive, serializeProjectArchive } from '../domain/projectArchive'
 import { thumbnailBlob } from '../export/exportImage'
 import { deleteProject, duplicateProject, listProjects, renameProject, saveProject } from '../services/projectDb'
-import { toRecord, useEditor } from '../state/editorStore'
+import { hasUnsavedDesign, toRecord, useEditor } from '../state/editorStore'
 import { BrandKitsTab } from './BrandKitsTab'
 import { TemplatesTab } from './TemplatesTab'
 
@@ -11,9 +11,10 @@ export type LibraryTab = 'templates' | 'brand-kits' | 'projects'
 
 type Props = { tab: LibraryTab; stageRef: RefObject<HTMLDivElement | null>; onClose: () => void }
 
-/** Opening a project replaces the current image; ask first so unsaved work is not lost silently. */
+/** Opening a project or starting fresh replaces the current design; ask first so unsaved work is not lost silently. */
 export const confirmDiscard = () =>
-  !Object.keys(useEditor.getState().media).length || window.confirm('Discard the current design? Unsaved changes will be lost.')
+  !hasUnsavedDesign(useEditor.getState()) ||
+  window.confirm('Discard the current design? Unsaved changes will be lost.')
 
 async function snapshot(node: HTMLElement, id: string, name: string): Promise<ProjectRecord> {
   return { ...(await toRecord(id, name)), thumbnail: await thumbnailBlob(node) }

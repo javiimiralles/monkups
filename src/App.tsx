@@ -67,7 +67,7 @@ export function App() {
   const stageRef = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState('')
   // While text is edited in place, its caret and focus must never reach an export.
-  const locked = !Object.keys(media).length || busy || playhead !== null || editing !== null
+  const locked = busy || playhead !== null || editing !== null
 
   useEffect(() => {
     let clearTimer: ReturnType<typeof setTimeout> | undefined

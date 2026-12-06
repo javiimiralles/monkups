@@ -31,7 +31,7 @@ import {
 } from '../domain/overlays'
 import { rotationCss } from '../domain/styles'
 import { presetAngles } from '../render3d/angles'
-import { MAX_SCREENS, isVideoMedia, selectedScreenId, useEditor } from '../state/editorStore'
+import { MAX_SCREENS, hasDesignContent, isVideoMedia, selectedScreenId, useEditor } from '../state/editorStore'
 import { Device3D } from './Device3D'
 import { DeviceFrame } from './DeviceFrame'
 import { ScreenVideo } from './ScreenVideo'
@@ -191,6 +191,7 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
   const sceneBack = layer && !layer.front ? sceneEl : null
   const sceneFront = layer?.front ? sceneEl : null
   const hasMedia = Object.keys(media).length > 0
+  const hasContent = hasDesignContent({ media, overlays, watermark })
 
   // Text and button heights come from their content, so the selection boxes measure the rendered overlays.
   const overlayLayer = useRef<HTMLDivElement>(null)
@@ -227,7 +228,7 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
       />
       {/* The mat, the empty-state prompt and the selection layer sit outside the exported stage node. */}
       <div className="mat" style={{ width: width * fit, height: height * fit }}>
-        {hasMedia ? (
+        {hasContent ? (
           <button
             className="replace"
             // A full canvas only takes a file into a selected empty screen.
@@ -287,53 +288,54 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
                 }}
               />
             )}
-            {single ? (
-              // A lone screen keeps the one-device structure: flex-centred, one transform summing pose and rotation.
-              // Realistic 3D devices animate through their WebGL camera instead of flat 2D CSS transforms.
-              <div
-                style={{
-                  left: displayRects[0].x - (width - displayRects[0].width) / 2,
-                  top: displayRects[0].y - (height - displayRects[0].height) / 2,
-                  transform: realistic[0] ? undefined : poseCss({ ...pose, rx: tilt(0).x, ry: tilt(0).y, rz: tilt(0).z }),
-                  transformOrigin: realistic[0] ? undefined : focus,
-                }}
-              >
-                {frame(0)}
-              </div>
-            ) : (
-              <div
-                style={{
-                  position: 'absolute',
-                  left: group.x,
-                  top: group.y,
-                  width: group.width,
-                  height: group.height,
-                  transform: anyRealistic ? undefined : poseCss({ ...pose, rx: 0, ry: 0, rz: 0 }),
-                  transformOrigin: anyRealistic ? undefined : focus,
-                }}
-              >
-                {screens.map((s, i) => (
-                  <div
-                    key={s.id}
-                    style={{
-                      position: 'absolute',
-                      left: displayRects[i].x - group.x,
-                      top: displayRects[i].y - group.y,
-                      // Nested perspective rotations do not compose, so the pose angles join the static rotation here.
-                      // In mixed 2D+3D scenes, 2D screens take the full 2D pose locally while 3D screens animate in WebGL.
-                      transform: realistic[i]
-                        ? undefined
-                        : anyRealistic
-                          ? poseCss({ ...pose, rx: tilt(i).x, ry: tilt(i).y, rz: tilt(i).z })
-                          : rotationCss(tilt(i)),
-                      transformOrigin: !realistic[i] && anyRealistic ? focus : undefined,
-                    }}
-                  >
-                    {frame(i)}
-                  </div>
-                ))}
-              </div>
-            )}
+            {hasMedia &&
+              (single ? (
+                // A lone screen keeps the one-device structure: flex-centred, one transform summing pose and rotation.
+                // Realistic 3D devices animate through their WebGL camera instead of flat 2D CSS transforms.
+                <div
+                  style={{
+                    left: displayRects[0].x - (width - displayRects[0].width) / 2,
+                    top: displayRects[0].y - (height - displayRects[0].height) / 2,
+                    transform: realistic[0] ? undefined : poseCss({ ...pose, rx: tilt(0).x, ry: tilt(0).y, rz: tilt(0).z }),
+                    transformOrigin: realistic[0] ? undefined : focus,
+                  }}
+                >
+                  {frame(0)}
+                </div>
+              ) : (
+                <div
+                  style={{
+                    position: 'absolute',
+                    left: group.x,
+                    top: group.y,
+                    width: group.width,
+                    height: group.height,
+                    transform: anyRealistic ? undefined : poseCss({ ...pose, rx: 0, ry: 0, rz: 0 }),
+                    transformOrigin: anyRealistic ? undefined : focus,
+                  }}
+                >
+                  {screens.map((s, i) => (
+                    <div
+                      key={s.id}
+                      style={{
+                        position: 'absolute',
+                        left: displayRects[i].x - group.x,
+                        top: displayRects[i].y - group.y,
+                        // Nested perspective rotations do not compose, so the pose angles join the static rotation here.
+                        // In mixed 2D+3D scenes, 2D screens take the full 2D pose locally while 3D screens animate in WebGL.
+                        transform: realistic[i]
+                          ? undefined
+                          : anyRealistic
+                            ? poseCss({ ...pose, rx: tilt(i).x, ry: tilt(i).y, rz: tilt(i).z })
+                            : rotationCss(tilt(i)),
+                        transformOrigin: !realistic[i] && anyRealistic ? focus : undefined,
+                      }}
+                    >
+                      {frame(i)}
+                    </div>
+                  ))}
+                </div>
+              ))}
             {sceneFront}
             {/* Overlays sit above the screens and outside the pose wrapper, so animations leave them still. */}
             {overlays.length > 0 && (
