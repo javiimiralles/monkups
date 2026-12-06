@@ -1180,6 +1180,7 @@ function BackgroundPanel() {
       {imageTab && (
         <Group title="Unsplash">
           <UnsplashPicker
+            ratio={s.ratio}
             onPick={(p) => s.set({ background: { kind: 'image', url: p.url, blur: 0, credit: p.credit } })}
           />
         </Group>

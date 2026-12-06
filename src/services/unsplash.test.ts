@@ -1,10 +1,38 @@
 import { describe, expect, it } from 'vitest'
-import { searchUrl, toPhotos } from './unsplash'
+import { orientationForRatio, searchUrl, toPhotos } from './unsplash'
+
+describe('orientationForRatio', () => {
+  it('maps wide ratios and social cards to landscape', () => {
+    expect(orientationForRatio('16:9')).toBe('landscape')
+    expect(orientationForRatio('4:3')).toBe('landscape')
+    expect(orientationForRatio('og')).toBe('landscape')
+  })
+
+  it('maps tall ratios and App Store presets to portrait', () => {
+    expect(orientationForRatio('9:16')).toBe('portrait')
+    expect(orientationForRatio('4:5')).toBe('portrait')
+    expect(orientationForRatio('app-store-iphone')).toBe('portrait')
+    expect(orientationForRatio('app-store-ipad')).toBe('portrait')
+  })
+
+  it('maps 1:1 to squarish', () => {
+    expect(orientationForRatio('1:1')).toBe('squarish')
+  })
+})
 
 describe('searchUrl', () => {
-  it('encodes the query and asks for landscape photos', () => {
+  it('encodes the query and defaults to landscape photos', () => {
     expect(searchUrl('blue sky & sea')).toBe(
       'https://api.unsplash.com/search/photos?query=blue+sky+%26+sea&per_page=12&orientation=landscape',
+    )
+  })
+
+  it('passes portrait and squarish orientations when specified', () => {
+    expect(searchUrl('minimal studio', 'portrait')).toBe(
+      'https://api.unsplash.com/search/photos?query=minimal+studio&per_page=12&orientation=portrait',
+    )
+    expect(searchUrl('abstract', 'squarish')).toBe(
+      'https://api.unsplash.com/search/photos?query=abstract&per_page=12&orientation=squarish',
     )
   })
 })
