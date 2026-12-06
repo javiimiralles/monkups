@@ -2,6 +2,7 @@ import {
   forwardRef,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -10,7 +11,7 @@ import {
 import { computeScreenRects, computeSnap, type SnapGuide } from '../domain/alignment'
 import { getDevice } from '../domain/devices'
 import { type Rect } from '../domain/layout'
-import { backgroundCss, frameSize, grainCss, patternLayer, sceneLayer, shadowCss } from '../domain/scene'
+import { backgroundCss, canvasSize, frameSize, grainCss, patternLayer, sceneLayer, shadowCss } from '../domain/scene'
 import {
   CANVAS_CAMERA_IDENTITY,
   DEFAULT_FOCUS_POINT,
@@ -27,6 +28,7 @@ import {
   hexToRgba,
   isAnnotationOverlay,
   isTextOverlay,
+  localizeOverlays,
   mixHex,
   overlayPx,
   redactBlurPx,
@@ -42,7 +44,7 @@ import {
 } from '../domain/overlays'
 import { rotationCss } from '../domain/styles'
 import { presetAngles } from '../render3d/angles'
-import { MAX_SCREENS, hasDesignContent, isVideoMedia, selectedScreenId, useEditor } from '../state/editorStore'
+import { MAX_SCREENS, hasDesignContent, isVideoMedia, selectedScreenId, textLocale, useEditor } from '../state/editorStore'
 import { Device3D } from './Device3D'
 import { DeviceFrame } from './DeviceFrame'
 import { ScreenVideo } from './ScreenVideo'
@@ -68,7 +70,10 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
     animation,
     playhead,
     pickingFocus,
-    overlays,
+    overlays: designOverlays,
+    panels,
+    locales,
+    activeLocale,
     editing,
     addScreens,
     setScreen,
@@ -87,7 +92,11 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
   // The focus only pivots zoom presets; otherwise transforms keep their centered pivot.
   const zoomed = ZOOM_PRESETS.includes(animation.preset)
   const focus = zoomed ? `${animation.focus.x}% ${animation.focus.y}%` : undefined
-  const { width, height } = frameSize(ratio)
+  // Texts show (and inline editing writes) the active locale; everything below sees the resolved overlays.
+  const locale = textLocale({ activeLocale, locales })
+  const overlays = useMemo(() => localizeOverlays(designOverlays, locale), [designOverlays, locale])
+  const { width, height } = canvasSize(ratio, panels)
+  const panelWidth = frameSize(ratio).width
   const stage = { width, height }
   const areaRef = useRef<HTMLDivElement>(null)
   const [fit, setFit] = useState(0.4)
@@ -382,6 +391,10 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
             </div>
           </div>
         </div>
+        {/* Editor-only panel dividers sit on the mat, outside the exported stage node. */}
+        {Array.from({ length: panels - 1 }, (_, i) => (
+          <div key={i} className="panel-divider" aria-hidden style={{ left: (i + 1) * panelWidth * fit }} />
+        ))}
         {/* Editor-only Focus Zoom marker and picker live on the mat, outside the exported stage node. */}
         {focusZoom && (
           <div

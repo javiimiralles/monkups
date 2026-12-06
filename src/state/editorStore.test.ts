@@ -11,6 +11,7 @@ import {
   isVideoMedia,
   toRecord,
   trimmedVideoDurations,
+  textLocale,
   useEditor,
 } from './editorStore'
 
@@ -1063,5 +1064,42 @@ describe('step markers and highlighter annotations (FS-018)', () => {
     expect(state().overlays.find((o) => o.id === id)).toMatchObject({ color: '#4ade80', radius: 16 })
     state().undo()
     expect(state().overlays.find((o) => o.id === id)).toMatchObject({ color: '#facc15', radius: 8 })
+  })
+})
+
+describe('localized text editing', () => {
+  beforeEach(() => state().newProject())
+
+  it('writes inline edits to the active locale and keeps the base text', () => {
+    const id = state().addOverlay('text')
+    const base = (state().overlays[0] as { text: string }).text
+    state().set({ locales: ['es'], activeLocale: 'es' })
+    state().startEditing(id)
+    state().commitEditing(id, 'Hola')
+    expect(state().overlays[0]).toMatchObject({ text: base, translations: { es: 'Hola' } })
+    state().set({ activeLocale: null })
+    state().startEditing(id)
+    state().commitEditing(id, 'Hello')
+    expect(state().overlays[0]).toMatchObject({ text: 'Hello', translations: { es: 'Hola' } })
+  })
+
+  it('ignores an active locale that is no longer in the list', () => {
+    const id = state().addOverlay('text')
+    state().set({ locales: [], activeLocale: 'es' })
+    expect(textLocale(state())).toBeNull()
+    state().startEditing(id)
+    state().commitEditing(id, 'Base')
+    expect(state().overlays[0]).toMatchObject({ text: 'Base' })
+    expect(state().overlays[0]).not.toHaveProperty('translations')
+  })
+
+  it('records panels and locales in undo history and resets the active locale on New', () => {
+    state().set({ panels: 3 })
+    state().set({ locales: ['es'], activeLocale: 'es' })
+    state().undo()
+    expect(state().locales).toEqual([])
+    expect(state().panels).toBe(3)
+    state().newProject()
+    expect(state()).toMatchObject({ panels: 1, locales: [], activeLocale: null })
   })
 })

@@ -457,3 +457,16 @@ describe('sortProjects', () => {
     expect(sortProjects(list).map((p) => p.id)).toEqual(['b', 'c', 'a'])
   })
 })
+
+describe('App Store set settings', () => {
+  it('defaults panels and locales for projects saved before sets', () => {
+    const { panels, locales, baseLocale, ...older } = DEFAULT_SETTINGS
+    const restored = restoreSettings(older as Partial<Settings>)
+    expect(restored).toMatchObject({ panels: 1, locales: [], baseLocale: 'default' })
+  })
+
+  it('keeps saved panels and locales', () => {
+    const restored = restoreSettings({ ...DEFAULT_SETTINGS, panels: 4, locales: ['es', 'fr'], baseLocale: 'en' })
+    expect(restored).toMatchObject({ panels: 4, locales: ['es', 'fr'], baseLocale: 'en' })
+  })
+})

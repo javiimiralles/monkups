@@ -29,6 +29,8 @@ export type TextStyle = {
   /** In em. */
   letterSpacing: number
   uppercase: boolean
+  /** Text per locale code; the base `text` is the default language and the fallback for missing ones. */
+  translations?: Record<string, string>
 }
 
 export type TextOverlay = Placed & TextStyle & { kind: 'text' }
@@ -125,6 +127,21 @@ export type CreatableOverlayKind = Exclude<OverlayKind, 'logo'>
 export const isTextOverlay = (o: Overlay): o is TextLikeOverlay => o.kind === 'text' || o.kind === 'button'
 export const isAnnotationOverlay = (o: Overlay): o is AnnotationOverlay =>
   o.kind === 'redact' || o.kind === 'arrow' || o.kind === 'callout' || o.kind === 'highlight'
+
+/** The text shown for `locale` (null = base language), falling back to the base text when missing or empty. */
+export const overlayText = (o: TextLikeOverlay, locale: string | null): string =>
+  (locale && o.translations?.[locale]) || o.text
+
+/** The overlay with `text` written to `locale`, or to the base text without one. */
+export const withOverlayText = <T extends TextLikeOverlay>(o: T, locale: string | null, text: string): T =>
+  locale ? { ...o, translations: { ...o.translations, [locale]: text } } : { ...o, text }
+
+/** Overlays as shown in `locale`: text and buttons carry the resolved text; the list is unchanged without one. */
+export const localizeOverlays = (overlays: Overlay[], locale: string | null): Overlay[] =>
+  locale ? overlays.map((o) => (isTextOverlay(o) ? { ...o, text: overlayText(o, locale) } : o)) : overlays
+
+/** A locale code safe as a folder name in export archives (letters, digits, `-` and `_`). */
+export const normalizeLocale = (raw: string): string => raw.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 16)
 
 /** Computes the next sequential step number (1..99) based on existing step markers on the canvas. */
 export function nextStepNumber(overlays: readonly Overlay[]): number {

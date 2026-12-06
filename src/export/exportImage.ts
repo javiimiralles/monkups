@@ -1,9 +1,9 @@
 import { domToBlob, domToPng } from 'modern-screenshot'
 import { flushSync } from 'react-dom'
-import { frameSize, type RatioId } from '../domain/scene'
+import { canvasSize, panelSlices, type RatioId } from '../domain/scene'
 import { useEditor } from '../state/editorStore'
 import { DISPLAY_RATIO, captureFilter, withCapture } from './captureHooks'
-import { batchArchiveFilename, batchEntryFilename, exportFilename } from './exportFilename'
+import { batchArchiveFilename, batchEntryFilename, exportFilename, setEntryNames } from './exportFilename'
 import { createZip, type ZipEntry } from './zip'
 
 export type ImageFormat = 'png' | 'jpeg' | 'webp'
@@ -135,7 +135,7 @@ export async function exportBatchImages(
       await nextFrame()
 
       const blob = await renderImageBlob(node, format, scale)
-      const base = frameSize(ratioId)
+      const base = canvasSize(ratioId, useEditor.getState().panels)
       const entryName = batchEntryFilename(
         projectName,
         ratioId,
@@ -161,6 +161,65 @@ export async function exportBatchImages(
     return { count: 1, filename: singleResult.filename }
   }
 
+  const archiveName = batchArchiveFilename(projectName)
+  saveBlobAs(createZip(entries), archiveName)
+  return { count: entries.length, filename: archiveName }
+}
+
+/** A design with several panels or text locales exports as a set of images in a ZIP instead of one image. */
+export const isImageSet = (s: { panels: number; locales: readonly string[] }) => s.panels > 1 || s.locales.length > 0
+
+/** Crops each panel out of a render of the whole canvas, re-encoded in the export format. */
+async function slicePanels(blob: Blob, ratio: RatioId, panels: number, format: ImageFormat, scale: number) {
+  if (panels <= 1) return [blob]
+  const bitmap = await createImageBitmap(blob)
+  try {
+    return await Promise.all(
+      panelSlices(ratio, panels, scale).map((r) => {
+        const canvas = document.createElement('canvas')
+        canvas.width = r.width
+        canvas.height = r.height
+        canvas.getContext('2d')!.drawImage(bitmap, r.x, r.y, r.width, r.height, 0, 0, r.width, r.height)
+        return new Promise<Blob>((resolve, reject) =>
+          canvas.toBlob(
+            (b) => (b ? resolve(b) : reject(new Error('Could not encode a panel'))),
+            mimeTypeFor(format),
+            format === 'png' ? undefined : format === 'webp' ? 0.92 : 0.95,
+          ),
+        )
+      }),
+    )
+  } finally {
+    bitmap.close()
+  }
+}
+
+/**
+ * Exports the App Store set: the whole canvas is rendered once per text locale (base texts first, switching
+ * `activeLocale` transiently outside undo history), each render is sliced into its panels, and all files go in one ZIP.
+ */
+export async function exportImageSet(
+  node: HTMLElement,
+  format: ImageFormat,
+  scale: number,
+  projectName?: string | null,
+): Promise<{ count: number; filename: string }> {
+  const { ratio, panels, locales, baseLocale, activeLocale } = useEditor.getState()
+  const groups = setEntryNames(projectName, format === 'jpeg' ? 'jpg' : format, panels, baseLocale, locales)
+  const entries: ZipEntry[] = []
+  try {
+    for (const group of groups) {
+      flushSync(() => useEditor.setState({ activeLocale: group.locale }))
+      await nextFrame()
+      await nextFrame()
+      const slices = await slicePanels(await renderImageBlob(node, format, scale), ratio, panels, format, scale)
+      for (let i = 0; i < slices.length; i++) {
+        entries.push({ name: group.names[i], data: new Uint8Array(await slices[i].arrayBuffer()) })
+      }
+    }
+  } finally {
+    flushSync(() => useEditor.setState({ activeLocale }))
+  }
   const archiveName = batchArchiveFilename(projectName)
   saveBlobAs(createZip(entries), archiveName)
   return { count: entries.length, filename: archiveName }
