@@ -65,10 +65,13 @@ export function setEntryNames(
     ? Array.from({ length: panels }, (_, i) => `${prefix}-${String(i + 1).padStart(2, '0')}.${ext}`)
     : [`${prefix}.${ext}`]
   if (!locales.length) return [{ locale: null, names: files }]
-  return [null, ...locales].map((locale) => {
-    const folder = locale ?? (baseLocale || 'default')
-    return { locale, names: files.map((f) => `${folder}/${f}`) }
-  })
+  const base = baseLocale || 'default'
+  // One group per folder: the ZIP writer does not dedupe, so a repeated folder would overwrite files on extract.
+  const extra = [...new Set(locales)].filter((l) => l !== base)
+  return [null, ...extra].map((locale) => ({
+    locale,
+    names: files.map((f) => `${locale ?? base}/${f}`),
+  }))
 }
 
 /**

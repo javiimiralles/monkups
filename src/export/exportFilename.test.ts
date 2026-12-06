@@ -115,4 +115,11 @@ describe('setEntryNames', () => {
       { locale: 'es', names: ['es/monkups.png'] },
     ])
   })
+
+  it('never writes two groups into the same folder when a locale repeats or equals the base', () => {
+    expect(setEntryNames('', 'png', 1, 'en', ['en', 'es', 'es'])).toEqual([
+      { locale: null, names: ['en/monkups.png'] },
+      { locale: 'es', names: ['es/monkups.png'] },
+    ])
+  })
 })
