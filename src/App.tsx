@@ -5,7 +5,7 @@ import { Sidebar } from './components/Sidebar'
 import { Stage } from './components/Stage'
 import { effectiveDuration } from './domain/animation'
 import { frameSize, ratioDisplayLabel } from './domain/scene'
-import { copyImage, downloadImage } from './export/exportImage'
+import { EXPORT_SCALES, copyImage, downloadImage } from './export/exportImage'
 import { startAutosave } from './services/autosave'
 import {
   MAX_SCREENS,
@@ -299,11 +299,12 @@ export function App() {
             })}
           </div>
           <div className="seg" role="group" aria-label="Scale">
-            {([1, 2] as const).map((n) => (
+            {EXPORT_SCALES.map((n) => (
               <button
                 key={n}
                 aria-pressed={!video && exportScale === n}
                 disabled={video}
+                title={`${width * n} × ${height * n}`}
                 onClick={() => set({ exportScale: n })}
               >
                 {n}x

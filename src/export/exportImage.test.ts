@@ -155,6 +155,24 @@ describe('renderImageBase64', () => {
     expect(result.base64).toBe(btoa(String.fromCharCode(...payload)))
   })
 
+  it('supports 3x high-resolution / 4K+ scale exports', async () => {
+    const blob = new Blob(['ultra'], { type: 'image/png' })
+    domToBlobMock.mockResolvedValue(blob)
+    const node = { offsetWidth: 1200, offsetHeight: 630 } as HTMLElement
+
+    const result = await renderImageBase64(node, 'png', 3)
+
+    expect(domToBlobMock).toHaveBeenCalledWith(node, {
+      scale: 3,
+      width: 1200,
+      height: 630,
+      filter: captureFilter,
+      type: 'image/png',
+    })
+    expect(result.width).toBe(3600)
+    expect(result.height).toBe(1890)
+  })
+
   it('passes JPEG quality and white background and WebP quality matching downloadImage', async () => {
     const node = { offsetWidth: 1000, offsetHeight: 500 } as HTMLElement
     domToBlobMock.mockResolvedValue(new Blob(['abc'], { type: 'image/jpeg' }))
