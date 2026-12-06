@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  MAX_PANELS,
+  canvasSize,
+  clampPanels,
+  panelSlices,
   BATCH_PACKS,
   MESH_PRESETS,
   PATTERNS,
@@ -218,5 +222,33 @@ describe('sceneLayer', () => {
 
   it('lists every scene with None first', () => {
     expect(SCENES.map((s) => s.id)).toEqual(['none', 'blinds', 'window', 'vignette', 'shapes'])
+  })
+})
+
+describe('panoramic panels', () => {
+  it('keeps the canvas at the frame size with one panel', () => {
+    for (const id of ['4:3', 'app-store-iphone', 'og'] as const) expect(canvasSize(id, 1)).toEqual(frameSize(id))
+  })
+
+  it('makes the canvas N panels wide at the same height', () => {
+    expect(canvasSize('app-store-iphone', 5)).toEqual({ width: 1290 * 5, height: 2796 })
+    expect(canvasSize('9:16', 3)).toEqual({ width: 1080 * 3, height: 1920 })
+  })
+
+  it('clamps the panel count to 1..10 whole panels', () => {
+    expect(clampPanels(0)).toBe(1)
+    expect(clampPanels(12)).toBe(MAX_PANELS)
+    expect(clampPanels(2.6)).toBe(3)
+    expect(clampPanels(Number.NaN)).toBe(1)
+    expect(clampPanels(undefined)).toBe(1)
+  })
+
+  it('slices a render of the whole canvas into one rect per panel at the export scale', () => {
+    expect(panelSlices('app-store-iphone', 3, 2)).toEqual([
+      { x: 0, y: 0, width: 2580, height: 5592 },
+      { x: 2580, y: 0, width: 2580, height: 5592 },
+      { x: 5160, y: 0, width: 2580, height: 5592 },
+    ])
+    expect(panelSlices('4:3', 1, 1)).toEqual([{ x: 0, y: 0, width: 1920, height: 1440 }])
   })
 })

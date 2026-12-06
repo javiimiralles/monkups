@@ -141,6 +141,27 @@ export function frameSize(id: RatioId): { width: number; height: number } {
     : { width: Math.round((LONG_SIDE * w) / h), height: LONG_SIDE }
 }
 
+export const MAX_PANELS = 10
+
+/** Whole panel count in 1..MAX_PANELS; anything else (old projects, bad input) is a single panel. */
+export function clampPanels(n: unknown): number {
+  return typeof n === 'number' && Number.isFinite(n) ? Math.min(MAX_PANELS, Math.max(1, Math.round(n))) : 1
+}
+
+/** The whole canvas: `panels` frames of the ratio side by side, so one design spans all of them continuously. */
+export function canvasSize(id: RatioId, panels: number): { width: number; height: number } {
+  const frame = frameSize(id)
+  return { width: frame.width * clampPanels(panels), height: frame.height }
+}
+
+/** Pixel rect of each panel inside a render of the whole canvas at `scale`. */
+export function panelSlices(id: RatioId, panels: number, scale: number) {
+  const frame = frameSize(id)
+  const width = Math.round(frame.width * scale)
+  const height = Math.round(frame.height * scale)
+  return Array.from({ length: clampPanels(panels) }, (_, i) => ({ x: i * width, y: 0, width, height }))
+}
+
 export function shadowCss(mode: ShadowMode, opacityPercent: number): string {
   const color = `rgba(0, 0, 0, ${opacityPercent / 100})`
   if (mode === 'spread') return `0 40px 120px ${color}`

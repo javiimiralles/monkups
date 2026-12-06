@@ -28,7 +28,9 @@ import {
   RATIOS,
   RATIO_GROUPS,
   SCENES,
+  MAX_PANELS,
   backgroundCss,
+  canvasSize,
   frameSize,
   type ShadowMode,
   type WatermarkPosition,
@@ -39,6 +41,7 @@ import {
   hasVideoMedia,
   isVideoMedia,
   selectedScreenId,
+  textLocale,
   trimmedVideoDurations,
   useEditor,
   type ScreenMedia,
@@ -59,7 +62,9 @@ import {
   fontFamily,
   isAnnotationOverlay,
   isTextOverlay,
+  normalizeLocale,
   overlayPx,
+  overlayText,
   type ArrowHead,
   type ArrowOverlay,
   type CalloutOverlay,
@@ -562,7 +567,7 @@ function FramePanel() {
   const framed = mediaFit !== 'cover' || mediaPosX !== 50 || mediaPosY !== 50 || mediaZoom !== 1
 
   const alignScreen = (edge: AlignEdge) => {
-    const stage = frameSize(s.ratio)
+    const stage = canvasSize(s.ratio, s.panels)
     const rects = computeScreenRects(s.screens, s.media, s.layout, s.frameStyle, stage)
     const rect = rects[index]
     if (!rect) return
@@ -793,6 +798,12 @@ function FramePanel() {
             </div>
           </div>
         ))}
+        <Range label="Panels" value={s.panels} min={1} max={MAX_PANELS} onChange={(panels) => s.set({ panels })} />
+        {s.panels > 1 && (
+          <p className="hint">
+            One continuous canvas {s.panels} frames wide. Export saves each panel as its own image in a ZIP.
+          </p>
+        )}
       </Group>
 
       {realistic &&
@@ -1593,7 +1604,7 @@ function TextPanel() {
   const index = selected ? s.overlays.indexOf(selected) : -1
   const alignOverlay = (edge: AlignEdge) => {
     if (!selected) return
-    const stage = frameSize(s.ratio)
+    const stage = canvasSize(s.ratio, s.panels)
     const rect = measureOverlayRect(selected, stage)
     const { dx, dy } = alignRectDelta(rect, stage, edge)
     if (!dx && !dy) return
@@ -1663,6 +1674,8 @@ function TextPanel() {
         )}
         <p className="hint">Double-click text to edit in place. Drag corners to resize annotations (Shift locks ratio).</p>
       </Group>
+
+      <LanguagesGroup />
 
       {selected && (
         <Group title={OVERLAY_TITLES[selected.kind]}>
@@ -1933,18 +1946,84 @@ function HighlightFields({ overlay: o }: { overlay: HighlightOverlay }) {
   )
 }
 
+/** Locale list for text variants; picking a locale shows and edits its texts on the stage. */
+function LanguagesGroup() {
+  const s = useEditor()
+  const [draft, setDraft] = useState('')
+  const active = textLocale(s)
+  const base = s.baseLocale || 'default'
+  const add = () => {
+    const code = normalizeLocale(draft)
+    if (code && code !== base && !s.locales.includes(code)) s.set({ locales: [...s.locales, code], activeLocale: code })
+    setDraft('')
+  }
+  return (
+    <Group title="Languages" note="Text variants">
+      {s.locales.length > 0 && (
+        <div className="seg" role="group" aria-label="Show texts in">
+          {[null, ...s.locales].map((code) => (
+            <button key={code ?? ''} aria-pressed={active === code} onClick={() => s.set({ activeLocale: code })}>
+              {code ?? base}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="row-actions">
+        <input
+          type="text"
+          aria-label="Locale code"
+          placeholder="Add locale, e.g. es"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && add()}
+        />
+        <button disabled={!normalizeLocale(draft)} onClick={add}>
+          Add
+        </button>
+      </div>
+      {s.locales.length > 0 && (
+        <>
+          <div className="row-actions">
+            {s.locales.map((code) => (
+              <button
+                key={code}
+                aria-label={`Remove ${code}`}
+                onClick={() => s.set({ locales: s.locales.filter((l) => l !== code) })}
+              >
+                {code} ×
+              </button>
+            ))}
+          </div>
+          <input
+            type="text"
+            aria-label="Base locale folder"
+            placeholder="Base locale, e.g. en"
+            value={s.baseLocale}
+            onChange={(e) => s.set({ baseLocale: normalizeLocale(e.target.value) })}
+          />
+          <p className="hint">Export renders every language into its own folder of the ZIP. Missing texts use the base text.</p>
+        </>
+      )}
+    </Group>
+  )
+}
+
 /** Content and type settings of a text or button overlay; buttons add their pill. */
 function TextFields({ overlay: o }: { overlay: TextLikeOverlay }) {
   const s = useEditor()
   const set = (patch: Record<string, unknown>) => s.setOverlay(o.id, patch)
+  const locale = textLocale(s)
   return (
     <>
       <textarea
-        aria-label="Text"
+        aria-label={locale ? `Text (${locale})` : 'Text'}
         rows={3}
-        value={o.text}
-        placeholder="Type something"
-        onChange={(e) => set({ text: e.target.value })}
+        value={locale ? (o.translations?.[locale] ?? '') : o.text}
+        // A missing translation shows (and exports) the base text.
+        placeholder={locale ? overlayText(o, null) || 'Type something' : 'Type something'}
+        onChange={(e) =>
+          set(locale ? { translations: { ...o.translations, [locale]: e.target.value } } : { text: e.target.value })
+        }
       />
       <select
         aria-label="Font"

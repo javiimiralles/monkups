@@ -147,6 +147,7 @@ input[type='text'], input[type='search'], input[type='password'] { width: 100%; 
 .snap-guide-v { width: 1px; transform: translateX(-0.5px); }
 .snap-guide-h { height: 1px; transform: translateY(-0.5px); }
 /* Editor-only Focus Zoom crosshair and click-to-pick surface. */
+.panel-divider { position: absolute; z-index: 3; top: 0; bottom: 0; width: 0; pointer-events: none; border-left: 1px dashed rgba(255, 255, 255, 0.85); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.35); }
 .focus-marker { position: absolute; z-index: 4; width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: none; border: 2px solid #e53874; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8); }
 .focus-marker::before, .focus-marker::after { content: ''; position: absolute; background: #e53874; }
 .focus-marker::before { left: 50%; top: -7px; bottom: -7px; width: 2px; margin-left: -1px; }

@@ -4,8 +4,8 @@ import { Library, confirmDiscard, type LibraryTab } from './components/Library'
 import { Sidebar } from './components/Sidebar'
 import { Stage } from './components/Stage'
 import { effectiveDuration } from './domain/animation'
-import { frameSize, ratioDisplayLabel } from './domain/scene'
-import { EXPORT_SCALES, copyImage, downloadImage } from './export/exportImage'
+import { canvasSize, frameSize, ratioDisplayLabel } from './domain/scene'
+import { EXPORT_SCALES, copyImage, downloadImage, exportImageSet, isImageSet } from './export/exportImage'
 import { startAutosave } from './services/autosave'
 import {
   MAX_SCREENS,
@@ -43,6 +43,8 @@ export function App() {
     animation,
     playhead,
     ratio,
+    panels,
+    locales,
     notice,
     editing,
     canUndo,
@@ -168,7 +170,11 @@ export function App() {
   }
 
   const exportCurrent = async (node: HTMLElement) => {
-    if (!isVideoFormat(exportFormat)) return downloadImage(node, exportFormat, exportScale, project?.name)
+    if (!isVideoFormat(exportFormat)) {
+      if (!isImageSet({ panels, locales })) return downloadImage(node, exportFormat, exportScale, project?.name)
+      await exportImageSet(node, exportFormat, exportScale, project?.name)
+      return
+    }
     // The video encoders are large; load them only when a video is exported.
     const { exportVideo } = await import('./export/exportVideo')
     await exportVideo(
@@ -193,11 +199,14 @@ export function App() {
   }
 
   // The wall label states what Export will produce; GIFs are downscaled by the encoder, so they show no size.
-  const { width, height } = frameSize(ratio)
+  const { width, height } = video ? canvasSize(ratio, panels) : frameSize(ratio)
   const scale = video ? 1 : exportScale
   const label = [
     exportFormat === 'gif' ? null : `${width * scale} × ${height * scale}`,
     ratioDisplayLabel(ratio),
+    // Image exports slice the panoramic canvas into one file per panel (and per locale), packed as a ZIP.
+    !video && panels > 1 ? `${panels} panels` : null,
+    !video && locales.length ? `${locales.length + 1} languages` : null,
     video ? `${exportFormat.toUpperCase()} · ${exportDuration}s` : `${exportFormat.toUpperCase()} · ${exportScale}x`,
   ].filter(Boolean)
 
@@ -311,7 +320,12 @@ export function App() {
               </button>
             ))}
           </div>
-          <button disabled={locked} onClick={() => run('Copy', (n) => copyImage(n, exportScale))}>
+          <button
+            // A panoramic set is several images; the clipboard holds one, so Copy waits for a single panel.
+            disabled={locked || panels > 1}
+            title={panels > 1 ? 'Copy works with a single panel; Export saves every panel as a ZIP' : undefined}
+            onClick={() => run('Copy', (n) => copyImage(n, exportScale))}
+          >
             Copy
           </button>
           <button disabled={locked} onClick={() => setBatchOpen(true)}>

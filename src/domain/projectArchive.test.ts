@@ -229,3 +229,14 @@ describe('serializeProjectArchive and parseProjectArchive', () => {
     expect(await bytesOf(restored.screens![0].media)).toEqual(Array.from(videoBytes))
   })
 })
+
+describe('App Store set archive', () => {
+  it('round-trips panels, locales and text translations', async () => {
+    const headline = { ...newOverlay('text'), id: 't', text: 'Hi', translations: { es: 'Hola' } }
+    const settings = { ...DEFAULT_SETTINGS, panels: 5, locales: ['es'], baseLocale: 'en', overlays: [headline] }
+    const json = await serializeProjectArchive({ id: 'p', name: 'Set', updatedAt: 1, settings })
+    const restored = await parseProjectArchive(json)
+    expect(restored.settings).toMatchObject({ panels: 5, locales: ['es'], baseLocale: 'en' })
+    expect(restored.settings.overlays[0]).toMatchObject({ text: 'Hi', translations: { es: 'Hola' } })
+  })
+})

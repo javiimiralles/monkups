@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { batchArchiveFilename, batchEntryFilename, exportFilename } from './exportFilename'
+import { batchArchiveFilename, batchEntryFilename, exportFilename, setEntryNames } from './exportFilename'
 
 describe('exportFilename', () => {
   const now = 1_700_000_000_000
@@ -91,5 +91,28 @@ describe('batchArchiveFilename', () => {
     expect(batchArchiveFilename(null, now)).toBe(`monkups-batch-${now}.zip`)
     expect(batchArchiveFilename('', now)).toBe(`monkups-batch-${now}.zip`)
     expect(batchArchiveFilename('Untitled', now)).toBe(`monkups-batch-${now}.zip`)
+  })
+})
+
+describe('setEntryNames', () => {
+  it('names one plain file per panel when there are no locales', () => {
+    expect(setEntryNames('My App', 'png', 3, 'default', [])).toEqual([
+      { locale: null, names: ['my-app-01.png', 'my-app-02.png', 'my-app-03.png'] },
+    ])
+  })
+
+  it('puts every locale in its own folder, the base texts under the base code', () => {
+    expect(setEntryNames('My App', 'jpg', 2, 'en', ['es', 'fr'])).toEqual([
+      { locale: null, names: ['en/my-app-01.jpg', 'en/my-app-02.jpg'] },
+      { locale: 'es', names: ['es/my-app-01.jpg', 'es/my-app-02.jpg'] },
+      { locale: 'fr', names: ['fr/my-app-01.jpg', 'fr/my-app-02.jpg'] },
+    ])
+  })
+
+  it('uses one unnumbered file per locale with a single panel, and the default base folder', () => {
+    expect(setEntryNames('', 'png', 1, '', ['es'])).toEqual([
+      { locale: null, names: ['default/monkups.png'] },
+      { locale: 'es', names: ['es/monkups.png'] },
+    ])
   })
 })

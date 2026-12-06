@@ -10,7 +10,7 @@ import {
   undoHistory,
   type History,
 } from '../domain/history'
-import { isTextOverlay, newOverlay, nextStepNumber, type CreatableOverlayKind, type Overlay } from '../domain/overlays'
+import { isTextOverlay, newOverlay, nextStepNumber, withOverlayText, type CreatableOverlayKind, type Overlay } from '../domain/overlays'
 import {
   DEFAULT_SETTINGS,
   MAX_SCREENS,
@@ -106,6 +106,8 @@ type EditorState = Settings & {
   playhead: number | null
   /** While true, the next click on the stage sets the Focus Zoom point instead of selecting. */
   pickingFocus: boolean
+  /** Locale whose texts the stage shows and edits; null shows the base texts. Not part of the design. */
+  activeLocale: string | null
   exportFormat: ExportFormat
   exportScale: ExportScale
   /** Previous design snapshots available for undo (oldest to newest). */
@@ -184,6 +186,7 @@ const CONTINUOUS_OVERLAY_KEYS = new Set([
   'strokeWidth',
   'curve',
   'step',
+  'translations',
 ])
 
 const hasSettingsPatch = (patch: Partial<EditorState>) => Object.keys(patch).some((k) => SETTINGS_KEYS.has(k))
@@ -196,6 +199,8 @@ const coalesceKeyForSet = (before: Settings, patch: Partial<EditorState>): strin
     case 'radius':
     case 'rotation':
     case 'grain':
+    case 'panels':
+    case 'baseLocale':
       return `set:${key}`
     case 'shadow':
       return patch.shadow && patch.shadow.mode === before.shadow.mode ? 'set:shadow' : null
@@ -238,6 +243,10 @@ const sanitizeSelection = (selection: Selection, settings: Settings): Selection 
   }
   return settings.overlays.some((o) => o.id === selection.id) ? selection : null
 }
+
+/** The locale texts are shown and edited in: the active one while it is still listed, else the base texts. */
+export const textLocale = (state: Pick<EditorState, 'activeLocale' | 'locales'>): string | null =>
+  state.activeLocale && state.locales.includes(state.activeLocale) ? state.activeLocale : null
 
 /** The id of the selected screen, if a screen is selected. */
 export const selectedScreenId = (selection: Selection) => (selection?.kind === 'screen' ? selection.id : undefined)
@@ -455,6 +464,7 @@ export const useEditor = create<EditorState>((rawSet, get) => {
         selection: { kind: 'screen', id: settings.screens[0].id },
         editing: null,
         notice: '',
+        activeLocale: null,
         project,
       },
       { resetHistory: true },
@@ -467,6 +477,7 @@ export const useEditor = create<EditorState>((rawSet, get) => {
     selection: { kind: 'screen', id: DEFAULT_SETTINGS.screens[0].id } as Selection,
     editing: null,
     notice: '',
+    activeLocale: null,
   }
 
   return {
@@ -614,7 +625,12 @@ export const useEditor = create<EditorState>((rawSet, get) => {
     commitEditing: (id, text) => {
       if (get().editing !== id) return
       setState(
-        { editing: null, overlays: get().overlays.map((o) => (o.id === id && isTextOverlay(o) ? { ...o, text } : o)) },
+        {
+          editing: null,
+          overlays: get().overlays.map((o) =>
+            o.id === id && isTextOverlay(o) ? withOverlayText(o, textLocale(get()), text) : o,
+          ),
+        },
         { record: true },
       )
     },

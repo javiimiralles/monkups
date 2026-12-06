@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  localizeOverlays,
+  normalizeLocale,
+  overlayText,
+  withOverlayText,
   FONTS,
   arrowGeometry,
   hexToRgba,
@@ -254,5 +258,41 @@ describe('overlays in settings', () => {
     const withText = { id: 't', name: 'T', settings: { overlays: [newOverlay('button')] } }
     const { id, ...button } = withText.settings.overlays[0]
     expect(applyTemplate(withText, [], mine).overlays).toEqual([{ ...button, id: expect.any(String) }])
+  })
+})
+
+describe('localized texts', () => {
+  const headline = { ...newOverlay('text'), text: 'Ship faster', translations: { es: 'Envía más rápido', fr: '' } }
+
+  it('shows the base text without a locale and the translation with one', () => {
+    expect(overlayText(headline, null)).toBe('Ship faster')
+    expect(overlayText(headline, 'es')).toBe('Envía más rápido')
+  })
+
+  it('falls back to the base text when the translation is missing or empty', () => {
+    expect(overlayText(headline, 'de')).toBe('Ship faster')
+    expect(overlayText(headline, 'fr')).toBe('Ship faster')
+    expect(overlayText(newOverlay('button'), 'es')).toBe(newOverlay('button').text)
+  })
+
+  it('writes the base text or the locale translation, keeping the others', () => {
+    expect(withOverlayText(headline, null, 'Go')).toMatchObject({ text: 'Go', translations: headline.translations })
+    expect(withOverlayText(headline, 'de', 'Schneller')).toMatchObject({
+      text: 'Ship faster',
+      translations: { es: 'Envía más rápido', fr: '', de: 'Schneller' },
+    })
+  })
+
+  it('resolves only text and button overlays for a locale', () => {
+    const arrow = newOverlay('arrow')
+    expect(localizeOverlays([headline, arrow], 'es')).toEqual([{ ...headline, text: 'Envía más rápido' }, arrow])
+    const list = [headline, arrow]
+    expect(localizeOverlays(list, null)).toBe(list)
+  })
+
+  it('normalizes locale codes to safe folder names', () => {
+    expect(normalizeLocale('  pt-BR ')).toBe('pt-BR')
+    expect(normalizeLocale('es/../x')).toBe('esx')
+    expect(normalizeLocale('   ')).toBe('')
   })
 })

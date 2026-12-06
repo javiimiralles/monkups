@@ -1,5 +1,6 @@
 import {
   GRADIENT_PRESETS,
+  clampPanels,
   type Background,
   type Pattern,
   type RatioId,
@@ -82,6 +83,12 @@ export type Settings = {
   animation: Animation
   /** Text, buttons and logos, drawn above the screens in list order. */
   overlays: Overlay[]
+  /** Frames side by side on one panoramic canvas (1 = a single frame); image export slices them apart. */
+  panels: number
+  /** Extra text languages (locale codes); empty turns localized texts off. */
+  locales: string[]
+  /** Folder name of the base texts when exporting per locale. */
+  baseLocale: string
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -99,6 +106,9 @@ export const DEFAULT_SETTINGS: Settings = {
   watermark: { text: '', position: 'bottom-right', opacity: 70 },
   animation: { preset: 'none', duration: 4, focus: { x: 50, y: 50 } },
   overlays: [],
+  panels: 1,
+  locales: [],
+  baseLocale: 'default',
 }
 
 const KEYS = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]
@@ -270,7 +280,9 @@ export function restoreSettings(saved: Partial<Settings> & { deviceId?: string }
   ]
   const pattern = rest.pattern ? { ...DEFAULT_SETTINGS.pattern, ...rest.pattern } : { ...DEFAULT_SETTINGS.pattern }
   const grain = typeof rest.grain === 'number' && Number.isFinite(rest.grain) ? rest.grain : DEFAULT_SETTINGS.grain
-  return { ...DEFAULT_SETTINGS, ...rest, screens, pattern, grain }
+  const panels = clampPanels(rest.panels)
+  const locales = Array.isArray(rest.locales) ? rest.locales.filter((l) => typeof l === 'string') : []
+  return { ...DEFAULT_SETTINGS, ...rest, screens, pattern, grain, panels, locales }
 }
 
 /**

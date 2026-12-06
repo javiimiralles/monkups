@@ -14,7 +14,7 @@ vi.mock('react-dom', () => ({
 }))
 
 import { captureFilter } from './captureHooks'
-import { exportBatchImages, renderImageBase64 } from './exportImage'
+import { exportBatchImages, exportImageSet, isImageSet, renderImageBase64 } from './exportImage'
 
 describe('exportBatchImages', () => {
   const createdBlobs: { blob: Blob; filename: string }[] = []
@@ -124,6 +124,41 @@ describe('exportBatchImages', () => {
 
     await expect(exportBatchImages(fakeNode, ['og', 'linkedin'], 'png', 1)).rejects.toThrow('capture failed')
     expect(useEditor.getState().ratio).toBe('16:9')
+  })
+
+  it('names batch entries by the whole panoramic canvas size when there are several panels', async () => {
+    useEditor.getState().set({ panels: 2 })
+    domToBlobMock.mockResolvedValue(new Blob(['wide'], { type: 'image/png' }))
+    const result = await exportBatchImages(fakeNode, ['4:3'], 'png', 1, undefined, 'My App')
+    expect(result.filename).toBe('my-app-4x3-3840x1440.png')
+  })
+
+  it('is not an image set with one panel and no locales, so single exports keep their size and filename', async () => {
+    expect(isImageSet(useEditor.getState())).toBe(false)
+    expect(isImageSet({ panels: 2, locales: [] })).toBe(true)
+    expect(isImageSet({ panels: 1, locales: ['es'] })).toBe(true)
+  })
+
+  it('renders every locale into its own ZIP folder and restores the active locale outside history', async () => {
+    const id = useEditor.getState().addOverlay('text')
+    useEditor.getState().setOverlay(id, { text: 'Hello', translations: { es: 'Hola' } })
+    useEditor.getState().set({ locales: ['es'], baseLocale: 'en', activeLocale: 'es' })
+    const seen: (string | null)[] = []
+    domToBlobMock.mockImplementation(async () => {
+      seen.push(useEditor.getState().activeLocale)
+      return new Blob(['img'], { type: 'image/png' })
+    })
+    const beforePast = useEditor.getState().past.length
+
+    const result = await exportImageSet(fakeNode, 'png', 1, 'My App')
+
+    expect(seen).toEqual([null, 'es'])
+    expect(useEditor.getState().activeLocale).toBe('es')
+    expect(useEditor.getState().past.length).toBe(beforePast)
+    expect(result).toEqual({ count: 2, filename: 'my-app-batch.zip' })
+    const zipText = new TextDecoder().decode(new Uint8Array(await createdBlobs[0].blob.arrayBuffer()))
+    expect(zipText).toContain('en/my-app.png')
+    expect(zipText).toContain('es/my-app.png')
   })
 })
 

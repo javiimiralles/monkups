@@ -48,6 +48,30 @@ export function batchEntryFilename(
 }
 
 /**
+ * Entry paths of an App Store set archive, one group per text locale (base texts first, `locale: null`).
+ * Several panels are numbered (`my-app-01.png`); with locales each group sits in its own folder (`es/…`),
+ * the base texts under `baseLocale` (or `default`).
+ */
+export function setEntryNames(
+  projectName: string | null | undefined,
+  extension: string,
+  panels: number,
+  baseLocale: string,
+  locales: readonly string[],
+): { locale: string | null; names: string[] }[] {
+  const ext = extension.replace(/^\.+/, '')
+  const prefix = slugifyProjectName(projectName) || 'monkups'
+  const files = panels > 1
+    ? Array.from({ length: panels }, (_, i) => `${prefix}-${String(i + 1).padStart(2, '0')}.${ext}`)
+    : [`${prefix}.${ext}`]
+  if (!locales.length) return [{ locale: null, names: files }]
+  return [null, ...locales].map((locale) => {
+    const folder = locale ?? (baseLocale || 'default')
+    return { locale, names: files.map((f) => `${folder}/${f}`) }
+  })
+}
+
+/**
  * Builds the `.zip` archive filename for a batch export, e.g. `my-app-batch.zip` or `monkups-batch-<timestamp>.zip`.
  */
 export function batchArchiveFilename(projectName: string | null | undefined, now = Date.now()): string {
