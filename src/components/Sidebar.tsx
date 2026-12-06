@@ -1,6 +1,13 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { alignRectDelta, computeScreenRects, type AlignEdge } from '../domain/alignment'
-import { ANIMATION_PRESETS, DEFAULT_VIDEO_DURATION, ZOOM_PRESETS, effectiveDuration } from '../domain/animation'
+import {
+  ANIMATION_PRESETS,
+  DEFAULT_VIDEO_DURATION,
+  MIN_TRIM_LENGTH,
+  ZOOM_PRESETS,
+  effectiveDuration,
+  videoTrim,
+} from '../domain/animation'
 import {
   DEVICE_GROUPS,
   deviceGroupOf,
@@ -23,9 +30,17 @@ import {
   type WatermarkPosition,
 } from '../domain/scene'
 import { FRAME_STYLES, type Rotation } from '../domain/styles'
-import { MAX_SCREENS, hasVideoMedia, isVideoMedia, selectedScreenId, useEditor, type ScreenMedia } from '../state/editorStore'
+import {
+  MAX_SCREENS,
+  hasVideoMedia,
+  isVideoMedia,
+  selectedScreenId,
+  trimmedVideoDurations,
+  useEditor,
+  type ScreenMedia,
+} from '../state/editorStore'
 import { LAYOUT_PRESETS } from '../domain/layout'
-import type { MediaFit } from '../domain/project'
+import type { MediaFit, ScreenSettings } from '../domain/project'
 import {
   ANGLE_PRESETS,
   DEFAULT_LID_ANGLE,
@@ -319,6 +334,36 @@ function formatDuration(seconds?: number): string {
   return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}s`
 }
 
+/** Start/end sliders that trim the selected video screen; start always stays before end. */
+function VideoTrim({ screen, duration }: { screen: ScreenSettings; duration: number }) {
+  const setScreen = useEditor((st) => st.setScreen)
+  const { start, end } = videoTrim(duration, screen.trimStart, screen.trimEnd)
+  const max = Math.round(duration * 10) / 10
+  const seconds = (v: number) => `${v.toFixed(1)}s`
+  return (
+    <>
+      <Range
+        label="Trim start"
+        value={Math.round(start * 10) / 10}
+        format={seconds}
+        min={0}
+        max={max}
+        step={0.1}
+        onChange={(v) => setScreen(screen.id, { trimStart: Math.min(v, end - MIN_TRIM_LENGTH) })}
+      />
+      <Range
+        label="Trim end"
+        value={Math.round(end * 10) / 10}
+        format={seconds}
+        min={0}
+        max={max}
+        step={0.1}
+        onChange={(v) => setScreen(screen.id, { trimEnd: Math.min(duration, Math.max(v, start + MIN_TRIM_LENGTH)) })}
+      />
+    </>
+  )
+}
+
 /** The screenshots or videos on the canvas: pick one to edit, add more, replace, remove or reorder. */
 function ScreensGroup() {
   const s = useEditor()
@@ -374,6 +419,9 @@ function ScreensGroup() {
             {formatDuration(selectedMedia.duration)} · {selectedMedia.size.width} × {selectedMedia.size.height}
           </span>
         </div>
+      )}
+      {selected && selectedMedia && isVideoMedia(selectedMedia) && (
+        <VideoTrim screen={selected} duration={selectedMedia.duration ?? DEFAULT_VIDEO_DURATION} />
       )}
       <div className="screen-tools">
         <button disabled={!selected} onClick={() => replaceRef.current?.click()}>
@@ -1265,10 +1313,7 @@ function ExtrasPanel() {
   const anim = s.animation
   const noWatermark = !wm.text
   const hasVideo = hasVideoMedia(s.media)
-  const videoDurations = Object.values(s.media)
-    .filter(isVideoMedia)
-    .map((m) => m.duration ?? DEFAULT_VIDEO_DURATION)
-  const videoExportLength = effectiveDuration(anim, videoDurations)
+  const videoExportLength = effectiveDuration(anim, trimmedVideoDurations(s.screens, s.media))
 
   return (
     <>

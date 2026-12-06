@@ -10,6 +10,7 @@ import {
   frameTimes,
   poseAt,
   poseCss,
+  videoTrim,
 } from './animation'
 import { DEFAULT_SETTINGS, restoreSettings } from './project'
 
@@ -151,5 +152,24 @@ describe('cameraAnimationAt', () => {
   it('clamps out-of-range playhead times safely', () => {
     expect(cameraAnimationAt('zoom-in', -0.5)).toEqual(cameraAnimationAt('zoom-in', 0))
     expect(cameraAnimationAt('zoom-in', 1.5)).toEqual(cameraAnimationAt('zoom-in', 1))
+  })
+})
+
+describe('videoTrim', () => {
+  it('defaults to the full clip', () => {
+    expect(videoTrim(8)).toEqual({ start: 0, end: 8 })
+  })
+
+  it('clamps to 0 <= start < end <= duration', () => {
+    expect(videoTrim(8, 1.5, 6)).toEqual({ start: 1.5, end: 6 })
+    expect(videoTrim(8, -2, 20)).toEqual({ start: 0, end: 8 })
+    const crossed = videoTrim(8, 7, 3)
+    expect(crossed.end).toBe(3)
+    expect(crossed.start).toBeLessThan(crossed.end)
+    expect(crossed.start).toBeGreaterThanOrEqual(0)
+  })
+
+  it('returns an empty range for unknown durations', () => {
+    expect(videoTrim(Number.NaN, 1, 2)).toEqual({ start: 0, end: 0 })
   })
 })

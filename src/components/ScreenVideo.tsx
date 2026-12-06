@@ -1,6 +1,7 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { DISPLAY_RATIO, beforeCapture, beforeFrame } from '../export/captureHooks'
-import { seekVideoFrame, waitForVideoFrame } from '../export/videoFrame'
+import { videoTrim } from '../domain/animation'
+import { keepInTrim, seekVideoFrame, waitForVideoFrame, type ScreenTrim } from '../export/videoFrame'
 
 type Props = {
   src: string
@@ -9,6 +10,8 @@ type Props = {
   playhead: number | null
   /** Optional screenshot/video framing styles (object-fit, object-position, zoom). */
   style?: CSSProperties
+  /** Video trim; playback and export loop inside it. */
+  trim?: ScreenTrim
 }
 
 function paintSnapshot(video: HTMLVideoElement, canvas: HTMLCanvasElement, pixelRatio: number) {
@@ -38,7 +41,7 @@ function paintSnapshot(video: HTMLVideoElement, canvas: HTMLCanvasElement, pixel
  * Plays smoothly while editing; during still-image or video export, swaps in a sibling `<canvas>`
  * painted with the exact seeked frame so DOM rasterization captures crisp pixels without touching `<video>`.
  */
-export function ScreenVideo({ src, alt, playhead, style }: Props) {
+export function ScreenVideo({ src, alt, playhead, style, trim = {} }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const capturingRef = useRef(false)
@@ -46,6 +49,8 @@ export function ScreenVideo({ src, alt, playhead, style }: Props) {
   const playheadRef = useRef<number | null>(playhead)
   const prevPlayheadRef = useRef<number | null>(playhead)
   playheadRef.current = playhead
+  const trimRef = useRef(trim)
+  trimRef.current = trim
 
   useEffect(() => {
     const offCapture = beforeCapture(async (pixelRatio, capturing) => {
@@ -73,7 +78,7 @@ export function ScreenVideo({ src, alt, playhead, style }: Props) {
       const video = videoRef.current
       const canvas = canvasRef.current
       if (!video || !canvas) return
-      await seekVideoFrame(video, timeSec)
+      await seekVideoFrame(video, timeSec, undefined, trimRef.current)
       paintSnapshot(video, canvas, ratioRef.current)
     })
 
@@ -96,7 +101,7 @@ export function ScreenVideo({ src, alt, playhead, style }: Props) {
     if (!video || capturingRef.current) return
     if (prev === null && playhead !== null) {
       try {
-        video.currentTime = 0
+        video.currentTime = videoTrim(video.duration, trimRef.current.trimStart, trimRef.current.trimEnd).start
       } catch {
         // Ignore seek failures before metadata is ready.
       }
@@ -122,6 +127,9 @@ export function ScreenVideo({ src, alt, playhead, style }: Props) {
         muted
         playsInline
         preload="auto"
+        onTimeUpdate={(e) => {
+          if (!capturingRef.current) keepInTrim(e.currentTarget, trimRef.current)
+        }}
       />
       <canvas ref={canvasRef} className="media" aria-hidden="true" style={{ ...style, display: 'none' }} />
     </>

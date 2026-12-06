@@ -203,7 +203,7 @@ describe('serializeProjectArchive and parseProjectArchive', () => {
       updatedAt: 1_730_000_000_000,
       settings: {
         ...DEFAULT_SETTINGS,
-        screens: [newScreen('iphone-17-pro', 'vid-1')],
+        screens: [{ ...newScreen('iphone-17-pro', 'vid-1'), trimStart: 1.5, trimEnd: 6 }],
       },
       screens: [
         {
@@ -223,6 +223,7 @@ describe('serializeProjectArchive and parseProjectArchive', () => {
     const restored = await parseProjectArchive(json)
     expect(restored.screens![0].media?.type).toBe('video/mp4')
     expect(restored.screens![0].mediaDuration).toBe(8.4)
+    expect(restored.settings.screens[0]).toMatchObject({ trimStart: 1.5, trimEnd: 6 })
     expect(restored.screens![0].mediaSize).toEqual({ width: 1080, height: 1920 })
     expect(await bytesOf(restored.screens![0].media)).toEqual(Array.from(videoBytes))
   })

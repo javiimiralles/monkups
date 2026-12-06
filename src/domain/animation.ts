@@ -163,6 +163,19 @@ export const MIN_VIDEO_DURATION = 1
 export const MAX_VIDEO_DURATION = 30
 export const DEFAULT_VIDEO_DURATION = 4
 
+/** Shortest trimmed clip, so start always stays before end. */
+export const MIN_TRIM_LENGTH = 0.1
+
+/** Clamps optional trim bounds to 0 <= start < end <= duration; omitted bounds mean the full clip. */
+export function videoTrim(duration: number, trimStart?: number, trimEnd?: number): { start: number; end: number } {
+  if (!Number.isFinite(duration) || duration <= 0) return { start: 0, end: 0 }
+  const min = Math.min(MIN_TRIM_LENGTH, duration)
+  const pick = (v: number | undefined, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback)
+  const end = Math.min(duration, Math.max(min, pick(trimEnd, duration)))
+  const start = Math.min(end - min, Math.max(0, pick(trimStart, 0)))
+  return { start, end }
+}
+
 /**
  * Effective duration in seconds for preview and video export.
  * Active animation presets use `animation.duration`; when `preset === 'none'` and video screens are loaded,

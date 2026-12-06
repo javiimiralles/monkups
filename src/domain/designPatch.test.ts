@@ -104,6 +104,11 @@ describe('DesignPatchSchema', () => {
     expect(DesignPatchSchema.safeParse({ screens: [{ deviceId: 'iphone-17-pro', mediaZoom: 3.5 }] }).success).toBe(false)
   })
 
+  it('validates video trim bounds', () => {
+    expect(DesignPatchSchema.safeParse({ screens: [{ deviceId: 'iphone-17-pro', trimStart: 1, trimEnd: 4 }] }).success).toBe(true)
+    expect(DesignPatchSchema.safeParse({ screens: [{ deviceId: 'iphone-17-pro', trimStart: -1 }] }).success).toBe(false)
+  })
+
   it('validates Android/desktop devices, orientation, and matte/clay 3D finishes', () => {
     expect(
       DesignPatchSchema.safeParse({

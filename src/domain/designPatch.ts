@@ -48,6 +48,8 @@ const screen = z.strictObject({
   mediaPosX: percent.optional().describe('Horizontal focal position of the screenshot, 0-100%'),
   mediaPosY: percent.optional().describe('Vertical focal position of the screenshot, 0-100%'),
   mediaZoom: z.number().min(1).max(3).optional().describe('Screenshot zoom factor, 1-3x'),
+  trimStart: z.number().min(0).optional().describe('Video screens: trim start in seconds (default 0)'),
+  trimEnd: z.number().min(0).optional().describe('Video screens: trim end in seconds (default full clip)'),
 })
 
 const overlayPlacement = {

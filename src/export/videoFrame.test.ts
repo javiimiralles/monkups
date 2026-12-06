@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loopedVideoTime, seekVideoFrame, waitForVideoFrame } from './videoFrame'
+import { keepInTrim, loopedVideoTime, seekVideoFrame, waitForVideoFrame } from './videoFrame'
 
 class FakeVideoElement extends EventTarget {
   readyState = 4
@@ -38,6 +38,50 @@ describe('loopedVideoTime', () => {
     expect(loopedVideoTime(4, 4)).toBeCloseTo(4 - 1 / 60)
     expect(loopedVideoTime(8, 4)).toBeCloseTo(4 - 1 / 60)
     expect(loopedVideoTime(3.999, 4)).toBeCloseTo(4 - 1 / 60)
+  })
+})
+
+describe('loopedVideoTime with a trim', () => {
+  it('loops elapsed time inside [trimStart, trimEnd)', () => {
+    const trim = { trimStart: 2, trimEnd: 5 }
+    expect(loopedVideoTime(0, 10, trim)).toBe(2)
+    expect(loopedVideoTime(1, 10, trim)).toBeCloseTo(3)
+    expect(loopedVideoTime(4, 10, trim)).toBeCloseTo(3)
+    expect(loopedVideoTime(3, 10, trim)).toBeCloseTo(5 - 1 / 60)
+  })
+
+  it('clamps out-of-range trims to the clip', () => {
+    expect(loopedVideoTime(1, 4, { trimStart: -3, trimEnd: 99 })).toBeCloseTo(1)
+    expect(loopedVideoTime(0, 4, { trimStart: 9 })).toBeCloseTo(3.9)
+  })
+
+  it('keeps untrimmed behavior when trim bounds are omitted', () => {
+    expect(loopedVideoTime(5.2, 4, {})).toBeCloseTo(loopedVideoTime(5.2, 4))
+    expect(loopedVideoTime(4, 4, {})).toBeCloseTo(4 - 1 / 60)
+  })
+})
+
+describe('keepInTrim', () => {
+  it('jumps live playback back to the trim start outside the range', () => {
+    const video = new FakeVideoElement()
+    video.duration = 10
+    video.currentTime = 6
+    keepInTrim(video as unknown as HTMLVideoElement, { trimStart: 2, trimEnd: 5 })
+    expect(video.currentTime).toBe(2)
+    video.currentTime = 0.5
+    keepInTrim(video as unknown as HTMLVideoElement, { trimStart: 2, trimEnd: 5 })
+    expect(video.currentTime).toBe(2)
+    video.currentTime = 3
+    keepInTrim(video as unknown as HTMLVideoElement, { trimStart: 2, trimEnd: 5 })
+    expect(video.currentTime).toBe(3)
+  })
+
+  it('leaves untrimmed playback alone', () => {
+    const video = new FakeVideoElement()
+    video.duration = 10
+    video.currentTime = 9.9
+    keepInTrim(video as unknown as HTMLVideoElement, {})
+    expect(video.currentTime).toBe(9.9)
   })
 })
 
@@ -80,6 +124,13 @@ describe('seekVideoFrame', () => {
     const start = Date.now()
     await seekVideoFrame(video as unknown as HTMLVideoElement, 2.001, 500)
     expect(Date.now() - start).toBeLessThan(100)
+  })
+
+  it('seeks inside the trimmed range', async () => {
+    const video = new FakeVideoElement()
+    video.duration = 10
+    await seekVideoFrame(video as unknown as HTMLVideoElement, 4, 100, { trimStart: 2, trimEnd: 5 })
+    expect(video.currentTime).toBeCloseTo(3)
   })
 
   it('resolves via timeout fallback if seeked never fires', async () => {
