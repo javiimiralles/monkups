@@ -222,6 +222,8 @@ function Range({
       </span>
       <input
         type="range"
+        // The wrapping label also contains the <output>, which is labelable and would take the name instead.
+        aria-label={label}
         min={min}
         max={max}
         step={step}

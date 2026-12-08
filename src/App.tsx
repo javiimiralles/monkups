@@ -348,7 +348,11 @@ export function App() {
               disabled={locked}
               popoverTarget="export-menu"
               popoverTargetAction="hide"
-              onClick={() => run('Export', exportCurrent)}
+              // run() disables this button mid-click, which cancels popoverTargetAction, so hide it explicitly.
+              onClick={() => {
+                document.getElementById('export-menu')?.hidePopover()
+                void run('Export', exportCurrent)
+              }}
             >
               <HugeiconsIcon icon={Download04Icon} size={16} aria-hidden="true" />
               Export {exportFormat.toUpperCase()}
