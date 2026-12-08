@@ -1,3 +1,5 @@
+import { Cancel01Icon, Download04Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
 import {
   BATCH_PACKS,
@@ -11,7 +13,8 @@ import {
 } from '../domain/scene'
 import { EXPORT_SCALES, exportBatchImages, type ExportScale, type ImageFormat } from '../export/exportImage'
 import { isVideoFormat, useEditor } from '../state/editorStore'
-import { RatioPreview } from './Previews'
+import { PACK_ICONS } from './destinationIcons'
+import { PlatformTile } from './Previews'
 
 type Props = {
   stageRef: RefObject<HTMLDivElement | null>
@@ -132,9 +135,7 @@ export function BatchExportModal({ stageRef, onClose, onComplete }: Props) {
             disabled={exporting}
             onClick={onClose}
           >
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-            </svg>
+            <HugeiconsIcon icon={Cancel01Icon} size={18} aria-hidden="true" />
           </button>
         </header>
 
@@ -149,6 +150,7 @@ export function BatchExportModal({ stageRef, onClose, onComplete }: Props) {
                 disabled={exporting}
                 onClick={() => applyPack(pack)}
               >
+                <HugeiconsIcon icon={PACK_ICONS[pack.id]} size={16} aria-hidden="true" />
                 {pack.label}
                 <span className="batch-pack-count">{pack.ratios.length}</span>
               </button>
@@ -221,7 +223,7 @@ export function BatchExportModal({ stageRef, onClose, onComplete }: Props) {
                           disabled={exporting}
                           onChange={() => toggleRatio(r.id)}
                         />
-                        <RatioPreview ratio={r.id} />
+                        <PlatformTile ratio={r.id} />
                         <span className="batch-item-meta">
                           <span className="batch-item-name">
                             {r.label}
@@ -280,6 +282,7 @@ export function BatchExportModal({ stageRef, onClose, onComplete }: Props) {
               disabled={exporting || count === 0}
               onClick={handleExport}
             >
+              <HugeiconsIcon icon={Download04Icon} size={16} aria-hidden="true" />
               {exporting && progress
                 ? `Exporting ${progress.done}/${progress.total}…`
                 : count === 1

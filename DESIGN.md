@@ -1,261 +1,338 @@
 ---
 name: Monkups
-description: A private, browser-only editor that hangs a screenshot like a framed print and exports it.
+description: A private, browser-only editor that sets a screenshot on a soft card and exports it.
 colors:
-  wall: "#eceef0"
+  haze: "#e9ebfa"
+  haze-periwinkle: "#c9cdf7"
+  haze-sky: "#d7e9fb"
+  haze-peach: "#fbe0dc"
+  haze-lilac: "#dcd4fb"
   panel: "#ffffff"
-  mat: "#f8f8f7"
-  ink: "#1b1d1f"
-  muted: "#5f6469"
-  faint: "#9a9fa4"
-  line: "#d9dcdf"
-  hover: "#f2f3f4"
-  accent: "#2c5a4a"
-  accent-strong: "#234a3d"
-  accent-soft: "#e6eeea"
-  danger: "#a3342b"
-  frame: "#cfd2d4"
-  placeholder: "#e9ebed"
-  preview-wall-light: "#c9ced3"
-  preview-wall-dark: "#9aa1a8"
-  preview-media-light: "#dfe6ef"
-  preview-media-dark: "#b4c2d3"
-  preview-sky: "#9cc3e4"
-  preview-field: "#6f8f6a"
-  preview-forest: "#4d6b4a"
+  panel-soft: "#f4f4f8"
+  wash: "rgba(255, 255, 255, 0.62)"
+  ink: "#18181b"
+  ink-deep: "#000000"
+  muted: "#61616c"
+  faint: "#a1a1ab"
+  line: "#e7e7ee"
+  hover: "#f0f0f5"
+  disabled-fill: "#c9c9d2"
+  track: "#ececf3"
+  placeholder: "#eceef4"
+  focus: "#7a72ee"
+  accent-soft: "#eeedfd"
+  lilac: "#dedafd"
+  sky: "#d5eafb"
+  mint: "#ddf3d9"
+  peach: "#fbe2db"
+  well-frame: "#efedfe"
+  well-background: "#fdf0ec"
+  well-text: "#eaf4fd"
+  well-extras: "#edf8eb"
+  fill-from: "#a7e4c4"
+  fill-to: "#8cc3f5"
+  guide: "#e53874"
+  danger: "#c2412f"
 typography:
   headline:
-    fontFamily: "'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif"
-    fontSize: "18px"
-    fontWeight: 550
-    letterSpacing: "-0.01em"
-    lineHeight: 1.45
+    fontFamily: "Hanken Grotesk Variable, system-ui, -apple-system, Segoe UI, sans-serif"
+    fontSize: "26px"
+    fontWeight: 300
+    lineHeight: 1.2
+    letterSpacing: "-0.02em"
   title:
-    fontFamily: "'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif"
-    fontSize: "15px"
+    fontFamily: "Hanken Grotesk Variable, system-ui, -apple-system, Segoe UI, sans-serif"
+    fontSize: "17px"
+    fontWeight: 400
+    letterSpacing: "-0.01em"
+  brand:
+    fontFamily: "Hanken Grotesk Variable, system-ui, -apple-system, Segoe UI, sans-serif"
+    fontSize: "16px"
     fontWeight: 600
     letterSpacing: "-0.01em"
-    lineHeight: 1.45
   body:
-    fontFamily: "'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif"
+    fontFamily: "Hanken Grotesk Variable, system-ui, -apple-system, Segoe UI, sans-serif"
     fontSize: "13px"
     fontWeight: 400
     lineHeight: 1.45
-  caption:
-    fontFamily: "'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif"
+  label:
+    fontFamily: "Hanken Grotesk Variable, system-ui, -apple-system, Segoe UI, sans-serif"
     fontSize: "12px"
     fontWeight: 400
-    lineHeight: 1.45
-  label:
-    fontFamily: "'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif"
+    lineHeight: 1.25
+  label-strong:
+    fontFamily: "Hanken Grotesk Variable, system-ui, -apple-system, Segoe UI, sans-serif"
+    fontSize: "12px"
+    fontWeight: 550
+  micro:
+    fontFamily: "Hanken Grotesk Variable, system-ui, -apple-system, Segoe UI, sans-serif"
     fontSize: "11px"
-    fontWeight: 600
-    lineHeight: 1.45
-    letterSpacing: "0.06em"
-    fontFeature: "tnum"
+    fontWeight: 400
 rounded:
-  none: "0px"
-  sm: "6px"
-  md: "7px"
-  lg: "12px"
   pill: "999px"
+  card: "28px"
+  tray: "26px"
+  toolbar: "24px"
+  inset: "22px"
+  tile: "18px"
+  row: "16px"
+  field: "14px"
+  thumb: "13px"
+  swatch: "12px"
+  mark: "10px"
 spacing:
-  xxs: "4px"
   xs: "6px"
-  sm: "8px"
-  md: "12px"
-  lg: "16px"
-  xl: "20px"
+  sm: "10px"
+  md: "14px"
+  lg: "18px"
+  xl: "24px"
 components:
-  button:
+  button-default:
     backgroundColor: "{colors.panel}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
-    padding: "6px 10px"
-    height: "32px"
-  button-hover:
+    rounded: "{rounded.pill}"
+    padding: "7px 14px"
+    height: "36px"
+  button-default-hover:
     backgroundColor: "{colors.hover}"
   button-primary:
-    backgroundColor: "{colors.accent}"
+    backgroundColor: "{colors.ink}"
     textColor: "{colors.panel}"
-    rounded: "{rounded.md}"
-    padding: "6px 18px"
-    height: "32px"
+    rounded: "{rounded.pill}"
+    padding: "7px 20px"
+    height: "36px"
   button-primary-hover:
-    backgroundColor: "{colors.accent-strong}"
+    backgroundColor: "{colors.ink-deep}"
+  button-primary-disabled:
+    backgroundColor: "{colors.disabled-fill}"
+    textColor: "{colors.panel}"
+  button-icon:
+    backgroundColor: "{colors.panel}"
+    rounded: "{rounded.pill}"
+    width: "36px"
+    height: "36px"
+  segment-tray:
+    backgroundColor: "{colors.panel-soft}"
+    rounded: "{rounded.pill}"
+    padding: "3px"
   segment-active:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.panel}"
-    height: "30px"
-  choice-active:
-    backgroundColor: "{colors.accent-soft}"
-    textColor: "{colors.accent}"
-    rounded: "{rounded.md}"
-  input:
-    backgroundColor: "{colors.panel}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
-    padding: "6px 10px"
-    height: "32px"
-  tab:
-    textColor: "{colors.muted}"
-    height: "44px"
-  tab-active:
-    textColor: "{colors.ink}"
-  modal:
-    backgroundColor: "{colors.panel}"
-    rounded: "{rounded.lg}"
-    padding: "16px 20px 20px"
-    width: "min(880px, 92vw)"
-  tag:
-    backgroundColor: "{colors.panel}"
-    textColor: "{colors.ink}"
-    typography: "{typography.caption}"
     rounded: "{rounded.pill}"
-    padding: "3px 8px"
+    padding: "4px 12px"
+    height: "30px"
+  tab-active:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.panel}"
+    rounded: "{rounded.inset}"
+    height: "50px"
+  choice-active:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.panel}"
+    rounded: "{rounded.pill}"
+  input-field:
+    backgroundColor: "{colors.panel-soft}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    padding: "7px 14px"
+    height: "36px"
+  input-field-focus:
+    backgroundColor: "{colors.panel}"
+  card-panel:
+    backgroundColor: "{colors.panel}"
+    rounded: "{rounded.card}"
+  card-wash:
+    backgroundColor: "{colors.wash}"
+    rounded: "{rounded.card}"
+  platform-tile-social:
+    backgroundColor: "{colors.lilac}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.mark}"
+    size: "30px"
+  platform-tile-store:
+    backgroundColor: "{colors.sky}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.mark}"
+    size: "30px"
+  platform-tile-standard:
+    backgroundColor: "{colors.mint}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.mark}"
+    size: "30px"
+  chip-status:
+    backgroundColor: "{colors.mint}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    padding: "5px 12px"
+  chip-notice:
+    backgroundColor: "{colors.peach}"
+    textColor: "{colors.danger}"
+    rounded: "{rounded.pill}"
+    padding: "5px 12px"
 ---
 
 # Design System: Monkups
 
 ## Overview
 
-**Creative North Star: "The Passe-partout"**
+**Creative North Star: "The Pastel Haze"**
 
-The editor is a gallery wall and the stage is a matted print hung on it. Everything that is not the print is wall, mat, or label: a cool gallery-white field, white panels separated by one-pixel hairlines, and a single wall label under the work that states what will be exported. The interface recedes so the canvas reads first; the product is the picture, not the tool.
+The editor is a soft, airy workspace: white rounded cards float on a diffuse pastel haze, and the mockup sits on its own translucent card like a featured tile. Everything is a pill or a generously rounded card; nothing is boxed by hairlines. The haze carries the color so the chrome can stay white, and a single near-black ink marks whatever is currently chosen.
 
-Density is quiet and compact. Controls sit at 13px on a 32px row, inspector groups are separated by hairlines rather than cards, and the chrome is light, flat and achromatic. Colour is spent once: a deep gallery green marks the active choice, keyboard focus and the Export action, and nothing else. The editor deliberately refuses the dark left sidebar of stacked sections that mockup tools usually ship; the inspector is a light, tabbed panel on the right.
+Density is moderate and calm: 13px body text, 36px controls, large light headings that read as labels for a section rather than shouting. Depth comes from long, low-opacity, blue-violet shadows, never from borders. The editor is light mode only.
+
+The system ends at the exported stage. Device frames, frame styles, the Focus Zoom camera, the watermark and the stage's system font render into exported images and are not editor chrome; none of the rules below apply to them, and no editor chrome may enter the stage node.
 
 **Key Characteristics:**
-- Light, cool, achromatic chrome; one reserved green.
-- The stage is framed by a bevelled mat drawn entirely with stacked box-shadow rings.
-- Hairline separation (1px) instead of cards or fills.
-- Small-caps, letter-spaced labels in the manner of a museum wall label, with tabular figures.
-- System UI sans throughout; hierarchy by weight and case, not size.
+- Pastel haze ground: four radial blushes (periwinkle, sky, peach, lilac) over a pale periwinkle base, fixed to the viewport.
+- White cards at 28px radius with a soft long shadow; the stage card is a translucent white wash.
+- Near-black ink fills the active option in every selector: segments, tabs, choice grids, packs, and the Export pill.
+- Purple focus ring and selection outlines; a pink guide color for editor-only snap and focus overlays.
+- Pastel tints (lilac, sky, mint, peach) for platform tiles, status chips and per-tab tile wells.
+- Mint-to-sky gradient for every fill that shows progress or amount.
+- Hanken Grotesk Variable throughout; Hugeicons as the only icon system.
 
 ## Colors
 
-A cool gallery-white neutral range with one deep green accent held in reserve.
+A pale periwinkle haze with four pastel blushes, white surfaces, one near-black ink for state, and a purple reserved for focus.
 
 ### Primary
-- **Gallery Green** (accent): the only chromatic UI colour. Fills the Export button, outlines and tints the active inspector choice, underlines the active tab, rings the selected swatch and the focused slider thumb, and draws the global 2px focus outline. Also recolours the mat while a file is dragged over the stage.
-- **Deep Gallery Green** (accent-strong): hover state of the primary button only.
-- **Green Wash** (accent-soft): fill of the active choice, text selection, the focus halo on slider thumbs, and the mat face during drag.
+- **Ink** (#18181b): text, and the solid fill of every active choice and the primary Export button. White text on it. Hover deepens to **Pure Black** (#000000).
+
+### Secondary
+- **Focus Violet** (#7a72ee): keyboard focus ring (2px outline, 2px offset), focused input borders, stage selection outlines, resize handles, dashed drop-target hovers. Never a fill for a resting control.
+- **Lilac Mist** (#eeedfd, accent-soft): the soft fill behind a selected overlay row and a hovered add-screen tile.
+
+### Tertiary
+- **Lilac** (#dedafd), **Sky** (#d5eafb), **Mint** (#ddf3d9), **Peach** (#fbe2db): category tints. Lilac backs social platform tiles, text selection and brand-kit badges; sky backs store platform tiles and media badges; mint backs standard-size platform tiles and the status chip; peach backs the notice chip.
+- **Tab wells** (#efedfe Frame, #fdf0ec Background, #eaf4fd Text, #edf8eb Extras): each inspector tab tints the background of its thumbnail tiles with one pastel, so the tab you are in has a faint hue of its own.
+- **Mint-to-Sky Fill** (#a7e4c4 to #8cc3f5): the 90deg gradient for slider fills and the batch progress bar, over the **Track** (#ececf3).
+- **Guide Pink** (#e53874): snap guides and the Focus Zoom crosshair on the stage. Editor-only overlays; never in chrome.
 
 ### Neutral
-- **Gallery Wall** (wall): the page background behind the stage; the wall the print hangs on.
-- **Panel White** (panel): top bar, inspector, dialog, and default control fill.
-- **Mat Board** (mat): the warm off-white mat around the stage.
-- **Gallery Ink** (ink): all primary text, and the fill of the active top-bar segment.
-- **Label Grey** (muted): secondary text, inactive tabs, slider values, section labels, link buttons, placeholders.
-- **Faint Grey** (faint): disabled text and the project-name separator.
-- **Hairline** (line): every 1px border and divider, slider tracks, the outer mat edge.
-- **Hover Grey** (hover): hover fill for default buttons; disabled slider thumb.
-- **Frame Grey** (frame): the inner frame rings of the mat.
-- **Placeholder Grey** (placeholder): empty image fill on the stage and in library cards.
-- **Oxide Red** (danger): text colour of destructive buttons only (Delete).
+- **Haze** (#e9ebfa): the base of the body background, under blushes #c9cdf7 (top left), #d7e9fb (top right), #fbe0dc (bottom left), #dcd4fb (bottom right).
+- **Panel** (#ffffff): inspector card, dialogs, default buttons.
+- **Panel Soft** (#f4f4f8): segment trays, tab tray, inputs, selects, choice buttons, list rows.
+- **Wash** (rgba(255,255,255,0.62)): the stage card and the floating top-bar pills, letting the haze glow through.
+- **Hover** (#f0f0f5), **Line** (#e7e7ee): hover fill; the only hairline, used for group dividers, dialog footers and input hover borders.
+- **Muted** (#61616c), **Faint** (#a1a1ab): secondary text and placeholders; disabled text.
+- **Placeholder** (#eceef4): empty thumbnails and previews. **Disabled Fill** (#c9c9d2): a disabled primary button.
+- **Danger** (#c2412f): destructive button text, errors, notice-chip text.
 
 ### Named Rules
-**The One Reserved Colour Rule.** Gallery Green appears only on the active choice, focus, and Export (plus the drag-over mat). It never decorates, never fills a panel, never colours an idle control. Sliders stay neutral until focused.
+**The Ink Means Chosen Rule.** The active option in any selector is a solid ink fill with white text and weight 550. Thumbnail-bearing choices (tiles, screens, ratio presets, batch items) instead turn white with a 1px ink border plus a 1px inset ink ring. Nothing else is ever filled with ink except the primary Export action.
 
-**The Ink-for-Segments Rule.** The top-bar segmented controls (format, scale, library tabs) mark the active option in solid Gallery Ink with white text; inspector choices mark it in green. Mode switches are ink; content choices are green.
+**The Violet Is Focus Rule.** #7a72ee appears only for focus and stage selection. A resting control is never violet.
+
+**The Haze Holds The Color Rule.** Saturated color lives in the background blushes and the four pastels. Surfaces stay white or near-white.
 
 ## Typography
 
-**Display Font:** none (no display face)
-**Body Font:** Hanken Grotesk (variable, self-hosted from @fontsource-variable/hanken-grotesk; falls back to system-ui, -apple-system, Segoe UI)
+**UI Font:** Hanken Grotesk Variable (with system-ui, -apple-system, Segoe UI, sans-serif)
 
-**Character:** One clean neo-grotesk, close to a museum's label face, at small sizes, given hierarchy by weight, uppercase tracking and tabular figures rather than by scale. It should feel like a gallery's printed labels, not a marketing page.
+**Character:** One humanist grotesk at light-to-regular weights. Headings are large and light; emphasis comes from weight 550 on small labels, not from size or case.
 
 ### Hierarchy
-- **Headline** (550, 18px, 1.45, -0.01em): the empty-stage prompt only.
-- **Title** (600, 15px, -0.01em): the Monkups wordmark in the top bar.
-- **Body** (400, 13px, 1.45): every control, tab, and body text; the root size.
-- **Caption** (400, 12px): hints, the Replace image button, card tags.
-- **Label** (600, 11px, 0.06em, uppercase, tabular figures): inspector section headings and the wall label under the stage. Qualifiers inside a label (counts, status) drop back to sentence case without tracking.
+- **Headline** (300, 26px, 1.2, -0.02em): dialog titles (Batch export).
+- **Title** (400, 17px, -0.01em): inspector group headings and library or batch section titles. The empty-state prompt uses 400 at 20px.
+- **Brand** (600, 16px, -0.01em): the wordmark in the top bar.
+- **Body** (400, 13px, 1.45): controls and running text.
+- **Label** (400, 12px): captions, hints, field labels, chips, tab labels, muted heading suffixes.
+- **Label Strong** (550, 12px): preset and batch item names, active selector text.
+- **Micro** (400, 11px): usage and size lines, badges, counts.
+
+Numbers in outputs, sizes and counts use tabular figures.
 
 ### Named Rules
-**The Wall Label Rule.** Uppercase tracking is reserved for labels that name or measure (section headings, dimensions, ratio, format). It is never used for prose, buttons, or decorative lead-ins.
-
-**The Export Face Rule.** The exported stage keeps the system stack (`.stage`), so changing the editor face never changes exported images or watermarks.
-
-**The Tabular Figures Rule.** Every number the user reads as a value (slider outputs, the wall label) uses tabular figures so rows never shift as values change.
+**The Light Heading Rule.** Section headings are bigger and lighter than body text (17px/400, 26px/300), never bold, never uppercase.
 
 ## Layout
 
-A fixed two-column application grid: a 52px top bar across the top, the wall filling the remaining width, and a 300px inspector on the right. The stage is centred on the wall with generous padding (96px top and sides, 64px bottom) so the mat and its shadow have room; the wall label sits centred beneath it. The inspector scrolls internally; groups stack with 16px padding and 10px internal gaps, divided by hairlines.
+A single-screen grid: top bar across, the stage card filling the left, a 340px inspector card on the right, with a 14px gutter and 14px page padding, full viewport height. The top bar has no card of its own: the brand, a wash-pill nav (New, Templates, Brand Kits, Projects, then undo/redo after a 1px separator) and a wash-pill export cluster (format and scale segments, Copy, Batch, Export) float directly on the haze, the export cluster pushed right.
 
-Spacing runs on small steps (4, 6, 8, 12, 16, 20px): 6px between choice buttons and swatches, 8–12px between top-bar clusters, 16px group padding, 20px row gap in library cards.
+The stage area pads 72px top, 64px sides, 36px bottom and centers the mockup; the label pills sit under it. Inspector groups pad 18px, separated by a Line divider inset 18px from the card edge. Gaps run 6px between sibling controls, 10px inside a group, 14px between major blocks.
 
-Below 860px the inspector moves under the wall: the grid becomes a single column, the wall takes `minmax(340px, 55vh)`, the top bar wraps, and stage padding tightens to 88px / 52px / 56px.
+Below 860px the layout stacks: top bar wraps, the stage takes up to 55vh (min 340px), and the inspector flows under it; page padding and gutter drop to 10px and the export cluster's radius drops to 24px.
 
 ## Elevation & Depth
 
-The chrome is flat: panels, the top bar and controls carry no shadow and are separated only by hairlines. Depth is reserved for the things that are physically "hung": the matted stage and the library dialog. The mat itself is drawn as concentric box-shadow rings (frame, bevel, frame, 40px mat face, mat edge) with one soft drop shadow beneath.
+Lifted, with ambient shadows only. Surfaces separate from the haze by long, soft, blue-violet shadows; borders are not used for separation. Ink elements cast a short dark shadow of their own.
 
 ### Shadow Vocabulary
-- **Hung print** (`0 28px 48px -16px rgba(27, 29, 31, 0.3)`): the drop shadow under the stage mat.
-- **Floating dialog** (`0 24px 64px -16px rgba(27, 29, 31, 0.4)`): the library modal over a 35% ink backdrop.
-- **Thumb lift** (`0 0 0 1px #a9aeb3, 0 1px 2px rgba(27, 29, 31, 0.15)`): slider thumbs only.
+- **Card** (`box-shadow: 0 1px 2px rgba(40,40,90,0.04), 0 18px 40px -24px rgba(60,56,140,0.28)`): inspector card, stage card, top-bar pills, replace button.
+- **Mockup lift** (`box-shadow: 0 0 0 10px rgba(255,255,255,0.95), 0 0 0 11px rgba(120,116,200,0.14), 0 40px 70px -30px rgba(60,56,140,0.45)`): the white ring and drop under the mockup on the stage. While dragging a file, the ring turns lilac and its edge violet.
+- **Dialog** (`box-shadow: 0 40px 90px -30px rgba(40,36,110,0.5)`): modals, over a `rgba(60,56,120,0.22)` backdrop with a 6px blur.
+- **Ink lift** (`box-shadow: 0 4px 10px -4px rgba(24,24,27,0.5)` on active segments; `0 6px 14px -6px` on the active tab; `0 10px 20px -10px rgba(24,24,27,0.55)` on primary hover).
+- **Preview hover** (`box-shadow: 0 0 0 2px #18181b, 0 16px 30px -18px rgba(60,56,140,0.5)`, with a 2px rise): library cards.
 
 ### Named Rules
-**The Flat-Chrome Rule.** Interface surfaces never cast shadows. Only the print and the dialog are lifted off the wall.
-
-**The Mat-Ring Rule.** Frames and mats are drawn with stacked spread-only box-shadow rings (no blur), never with borders or nested wrappers. Library card previews use the same device at small scale.
+**The Shadow Not Line Rule.** A surface is separated by shadow and tone. A 1px Line appears only as an internal divider or an input's hover border.
 
 ## Shapes
 
-Gently rounded controls (7px) on square-cornered artwork. The mat, the stage, the empty drop zone and card previews are square (0 radius), as a print in a mat is. The colour input uses 6px, the dialog 12px, and template tags are full pills. Slider thumbs are circles. Dashed 1px borders mark drop and upload targets.
+Everything is round. Buttons, inputs, segments, chips and badges are full pills (999px). Containers step down by size: cards 28px, the tab tray 26px (tabs 22px inside it), toolbars 24px, inset forms 22px, tiles 18px, rows 16px, selects and textareas 14px, thumbnails 13px, swatches 12px, platform tiles and color inputs 10px. Inner radii are smaller than outer radii by roughly the inset. Dashed 1.5px borders (#c9c6ee, #c3bff5) mark drop and add targets only.
 
 ## Components
 
 ### Buttons
-Restrained and flat; hover is a tonal shift, never a lift.
-- **Shape:** gently rounded (7px), 32px minimum height, 1px Hairline border.
-- **Default:** Panel White fill, Gallery Ink text; hover to Hover Grey. Transitions 120ms ease-out on background, border and colour.
-- **Primary (Export):** Gallery Green fill and border, white 600 text, wider padding (6px 18px); hover to Deep Gallery Green. Disabled is a pale green-grey with white text.
-- **Ghost:** transparent border and fill (top-bar navigation).
-- **Icon:** 32px square, transparent border, inline SVG at 16px stroke 1.5.
-- **Link:** no border or padding, Label Grey underlined text; hover to Ink.
-- **Danger:** default button with Oxide Red text.
+Pills that feel soft until chosen.
+- **Shape:** full pill (999px), 36px tall, 7px 14px padding, icon and text with a 7px gap.
+- **Default:** white with a Line border; hover fills Hover; press scales to 0.97; 140ms ease-out transitions.
+- **Primary (Export):** ink fill, white 600 text, 7px 20px padding; hover goes pure black with an ink lift shadow; disabled is Disabled Fill.
+- **Ghost:** transparent; used in the top-bar nav with Muted text that turns Ink on a white hover.
+- **Icon:** 36px white circle with a 16px Hugeicon.
+- **Link:** Muted underlined text with no fill.
+- **Magic:** full-width pill with a lilac-sky-mint 100deg gradient, weight 550; the one gradient button.
 
-### Segmented control
-A single hairline-bordered capsule (7px) of flush buttons divided by hairlines. The active segment fills solid Gallery Ink with white text. Used for format, scale and library tabs.
+### Segments and Tabs
+- **Segment:** a Panel Soft pill tray with 3px padding; options are transparent 30px pills, Muted text; the active option is ink with white text and an ink lift shadow.
+- **Inspector tabs:** a Panel Soft tray (26px) holding four stacked icon-over-label tabs (50px tall, 22px radius, 12px text); the active tab is ink. Panel content fades in under the tray with a 14px mask.
 
-### Choice group
-Equal-width bordered buttons in an auto-fit grid with 6px gaps. The active choice takes a green border, an inset 1px green ring, Green Wash fill and green 550 text.
+### Choice grids and tiles
+- **Choice:** equal-width Panel Soft pills; active is ink.
+- **Tiles:** an 18px rounded button holding a 48px live thumbnail (13px radius) and a 12px caption, on the current tab's pastel well; active turns white with an ink ring. Disabled thumbnails go grayscale at 45%.
 
-**Preview tiles.** Where an option changes how the mockup looks (device, aspect ratio, style, corner, shadow, fill, scene), the choice becomes a tile: a 48px thumbnail above a 12px caption. Thumbnails are rendered by the same code as the stage (`DeviceFrame`, `shadowCss`, `sceneLayer`, `backgroundCss`) inside a virtual scene scaled down, so a tile always shows what the option applies; style, corner and shadow tiles crop to the frame's top-left corner. The `preview-*` colours are only the neutral wall and sample media painted inside thumbnails, never UI colour. Disabled tiles grey their thumbnail out. Animation presets stay text-only.
+### Platform marks and destination rows
+- **Platform tile:** a 30px square, 10px radius, holding a 16px Hugeicons brand mark in ink; lilac for social, sky for stores, mint for standard sizes.
+- **Ratio preset / batch item:** a 16-18px rounded Panel Soft row of platform tile (or ratio outline), name in Label Strong and usage or size in Micro Muted; selected turns white with an ink ring. Batch items lead with an ink-accented checkbox.
+
+### Cards / Containers
+- **Corner Style:** 28px.
+- **Background:** Panel for the inspector and dialogs; Wash for the stage card (with a 1px inset white edge).
+- **Shadow Strategy:** Card shadow; dialogs use Dialog.
+- **Internal Padding:** 18px groups; dialogs 20px 24px 24px.
 
 ### Inputs / Fields
-- **Style:** Panel White, 1px Hairline, 7px radius, 32px tall. Selects use a custom 12px chevron in Label Grey.
-- **Focus:** the global 2px Gallery Green outline, offset 2px.
-- **Sliders:** 2px Hairline track and a 14px white thumb with a grey ring; hover rings it in Ink, focus rings it in green with a Green Wash halo, disabled greys it out.
-- **Colour wells:** 44 x 28px, 6px radius, hairline border.
-- **Swatches:** square tiles in a 6-column grid; selected gets a 2px white gap and a 1px green ring.
+- **Style:** Panel Soft fill, transparent border, pill radius (selects and textareas 14px); selects carry a muted chevron.
+- **Hover / Focus:** hover shows a Line border; focus turns the fill white with a Focus Violet border.
+- **Sliders:** a 6px Track that fills mint-to-sky up to an 18px white thumb ringed 1.5px in ink; the thumb grows 12% on hover; focus adds a violet ring with a 6px lilac halo.
 
-### Navigation
-- **Top bar:** 52px, Panel White with a bottom hairline. Wordmark (Title) with the project name after a faint slash; ghost buttons for New, Templates, Projects; segments and Export pushed right.
-- **Inspector tabs:** flat, 44px, Label Grey; the active tab is Ink 600 with a 2px green underline drawn as an inset shadow.
+### Chips and badges
+- **Stage label:** a centered row of 12px pills under the stage: the first is ink with white 600 text, the rest white; status is mint, notice is peach with Danger text.
+- **Badges:** 11px pills (media badge sky, kit badge lilac, pack count Hover with white-on-ink when active).
 
-### Stage mat (signature)
-The bevelled passe-partout around the stage: Frame Grey ring, 6px bevel, Frame Grey ring, 40px Mat Board face, Hairline edge, and the Hung print shadow. While a file is dragged over, every ring recolours to green and Green Wash (180ms). The empty stage is a square dashed drop target over the mat with a Headline prompt and a muted hint. The wall label below states dimensions, ratio and format in Label style.
+### Progress
+- **Batch progress:** an 8px Track pill with a mint-to-sky fill animating width over 140ms.
 
-### Library cards
-Unbordered buttons whose preview is a miniature mat (hairline, 5px Mat Board, hairline) at 4:3; hover or the active project recolours the rings green (160ms). Name below in Body, metadata in Label Grey.
+### Iconography
+Hugeicons (`@hugeicons/react` with `@hugeicons/core-free-icons`) is the only icon system: 1.5px stroke, 16px in controls, 18px in tabs and larger actions. Export destinations use its brand marks (Instagram, Pinterest, YouTube, X, LinkedIn, App Store); a mark missing from the free set is drawn in the same 24px grid and 1.5px stroke (Product Hunt).
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** spend Gallery Green only on the active choice, focus, Export and the drag-over mat.
-- **Do** separate regions with 1px Hairline (#d9dcdf) borders, not fills or cards.
-- **Do** draw frames and mats with spread-only box-shadow rings and keep artwork corners square.
-- **Do** use 11px uppercase labels with 0.06em tracking and tabular figures for anything that names or measures.
-- **Do** keep controls at 13px on a 32px row with a 7px radius.
-- **Do** disable all transitions under `prefers-reduced-motion: reduce`.
+- **Do** set every active choice in solid Ink (#18181b) with white weight-550 text, or as a white tile with a 1px ink border plus inset ink ring when it carries a thumbnail.
+- **Do** float chrome as white or Wash cards with the Card shadow on the pastel haze; never on a flat gray.
+- **Do** use Focus Violet (#7a72ee) for focus and stage selection only.
+- **Do** fill any amount or progress with the mint-to-sky gradient (#a7e4c4 to #8cc3f5) on the #ececf3 track.
+- **Do** tint category marks with lilac (social), sky (store), mint (standard sizes) and give each inspector tab its own pastel well.
+- **Do** keep headings light and large (17px/400 sections, 26px/300 dialog titles).
+- **Do** draw every icon with Hugeicons at 1.5px stroke, including platform brand marks.
+- **Do** keep editor rules out of the export stage; the stage keeps its system font and its own styles.
 
 ### Don't:
-- **Don't** colour idle controls, slider tracks or panels with the accent.
-- **Don't** put shadows on the top bar, inspector, groups or buttons.
-- **Don't** introduce a display face or large type in the chrome; the largest editor text is the 18px empty-stage prompt.
-- **Don't** use uppercase tracking for prose, buttons or lead-in lines above headings.
-- **Don't** let editor chrome styles reach the export stage; rules below the "Export stage" comment in `src/styles.css` render into images and are not part of this system.
+- **Don't** separate surfaces with hairline borders; use shadow and tone.
+- **Don't** use bold or uppercase headings.
+- **Don't** introduce a second icon set, emoji or text glyphs as icons.
+- **Don't** add a dark theme; the editor is light mode only.
+- **Don't** use square corners or small radii on controls; controls are pills.
+- **Don't** use Guide Pink (#e53874) outside editor-only stage overlays.

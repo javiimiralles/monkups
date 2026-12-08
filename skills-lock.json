@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "feature-scout": {
+      "commit": "13e47bb0d34b1861847105f7f0b6dda50bf13208",
+      "computedHash": "b006d2a385ecbaa6600ea9de59321fc9bc64fef82faea4cebdf06767162d6ccd",
+      "skillPath": "skills/feature-scout/SKILL.md",
+      "source": "javiimiralles/feature-scout",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

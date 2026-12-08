@@ -1,3 +1,16 @@
+import {
+  Copy01Icon,
+  DashboardSquare01Icon,
+  Download04Icon,
+  FileAddIcon,
+  Folder01Icon,
+  Layers01Icon,
+  PaintBoardIcon,
+  PlayIcon,
+  Redo02Icon,
+  Undo02Icon,
+} from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { useEffect, useRef, useState } from 'react'
 import { BatchExportModal } from './components/BatchExportModal'
 import { Library, confirmDiscard, type LibraryTab } from './components/Library'
@@ -232,15 +245,19 @@ export function App() {
         </span>
         <nav className="topnav">
           <button className="ghost" onClick={() => confirmDiscard() && newProject()}>
+            <HugeiconsIcon icon={FileAddIcon} size={18} aria-hidden="true" />
             New
           </button>
           <button className="ghost" onClick={() => setLibrary('templates')}>
+            <HugeiconsIcon icon={DashboardSquare01Icon} size={18} aria-hidden="true" />
             Templates
           </button>
           <button className="ghost" onClick={() => setLibrary('brand-kits')}>
+            <HugeiconsIcon icon={PaintBoardIcon} size={18} aria-hidden="true" />
             Brand Kits
           </button>
           <button className="ghost" onClick={() => setLibrary('projects')}>
+            <HugeiconsIcon icon={Folder01Icon} size={18} aria-hidden="true" />
             Projects
           </button>
           <span className="topnav-sep" aria-hidden="true" />
@@ -253,16 +270,7 @@ export function App() {
               disabled={!canUndo}
               onClick={undo}
             >
-              <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
-                <path
-                  d="M6.5 3.5 3 7l3.5 3.5M3.5 7H10a3 3 0 1 1 0 6H8"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              <HugeiconsIcon icon={Undo02Icon} size={18} aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -272,22 +280,14 @@ export function App() {
               disabled={!canRedo}
               onClick={redo}
             >
-              <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
-                <path
-                  d="M9.5 3.5 13 7l-3.5 3.5M12.5 7H6a3 3 0 1 0 0 6h2"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              <HugeiconsIcon icon={Redo02Icon} size={18} aria-hidden="true" />
             </button>
           </div>
         </nav>
         <div className="export" role="group" aria-label="Export">
           {canVideoExport && (
             <button disabled={busy || playhead !== null || editing !== null} onClick={preview}>
+              <HugeiconsIcon icon={PlayIcon} size={16} aria-hidden="true" />
               Preview
             </button>
           )}
@@ -326,12 +326,15 @@ export function App() {
             title={panels > 1 ? 'Copy works with a single panel; Export saves every panel as a ZIP' : undefined}
             onClick={() => run('Copy', (n) => copyImage(n, exportScale))}
           >
+            <HugeiconsIcon icon={Copy01Icon} size={16} aria-hidden="true" />
             Copy
           </button>
           <button disabled={locked} onClick={() => setBatchOpen(true)}>
+            <HugeiconsIcon icon={Layers01Icon} size={16} aria-hidden="true" />
             Batch
           </button>
           <button className="primary" disabled={locked} onClick={() => run('Export', exportCurrent)}>
+            <HugeiconsIcon icon={Download04Icon} size={16} aria-hidden="true" />
             Export
           </button>
         </div>

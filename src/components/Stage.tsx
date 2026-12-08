@@ -1,3 +1,5 @@
+import { Add01Icon, ImageUpload01Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import {
   forwardRef,
   useEffect,
@@ -264,10 +266,14 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
             })()}
             onClick={() => fileRef.current?.click()}
           >
+            <HugeiconsIcon icon={Add01Icon} size={14} aria-hidden="true" />
             Add screens
           </button>
         ) : (
           <button className="empty" onClick={() => fileRef.current?.click()}>
+            <span className="empty-icon">
+              <HugeiconsIcon icon={ImageUpload01Icon} size={26} aria-hidden="true" />
+            </span>
             <strong>Add screenshots or videos</strong>
             <span>Up to {MAX_SCREENS}. Paste with Ctrl+V, drop them here, or click to choose</span>
           </button>

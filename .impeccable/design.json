@@ -1,414 +1,701 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-19T19:20:14.000Z",
+  "generatedAt": "2026-12-07T00:00:00Z",
   "title": "Design System: Monkups",
   "extensions": {
     "colorMeta": {
-      "wall": {
+      "haze": {
         "role": "neutral",
-        "displayName": "Gallery Wall",
+        "displayName": "Haze",
+        "canonical": "#e9ebfa",
         "tonalRamp": [
-          "#4e5050",
-          "#7b7d7e",
-          "#a8aaac",
-          "#d5d7d9",
-          "#f0f1f3",
-          "#f5f6f7",
-          "#f9fafb",
-          "#fdfdfe"
+          "#161a37",
+          "#222963",
+          "#2a3797",
+          "#2f42d0",
+          "#6874d5",
+          "#9ca4dd",
+          "#c8cce9",
+          "#edeff7"
+        ]
+      },
+      "haze-periwinkle": {
+        "role": "neutral",
+        "displayName": "Periwinkle Blush",
+        "canonical": "#c9cdf7",
+        "tonalRamp": [
+          "#13163a",
+          "#1c2269",
+          "#212ca1",
+          "#2131de",
+          "#5e69de",
+          "#969de3",
+          "#c5c9ec",
+          "#edeef8"
+        ]
+      },
+      "haze-sky": {
+        "role": "neutral",
+        "displayName": "Sky Blush",
+        "canonical": "#d7e9fb",
+        "tonalRamp": [
+          "#11263c",
+          "#18426d",
+          "#1a61a8",
+          "#177fe8",
+          "#579ee5",
+          "#92bde7",
+          "#c3d9ee",
+          "#ecf2f8"
+        ]
+      },
+      "haze-peach": {
+        "role": "neutral",
+        "displayName": "Peach Blush",
+        "canonical": "#fbe0dc",
+        "tonalRamp": [
+          "#3b1711",
+          "#6c2419",
+          "#a62e1c",
+          "#e5341a",
+          "#e36b59",
+          "#e69e93",
+          "#eec9c4",
+          "#f8eeec"
+        ]
+      },
+      "haze-lilac": {
+        "role": "neutral",
+        "displayName": "Lilac Blush",
+        "canonical": "#dcd4fb",
+        "tonalRamp": [
+          "#19113c",
+          "#29176d",
+          "#3719a9",
+          "#4116e9",
+          "#7456e6",
+          "#a392e8",
+          "#ccc3ee",
+          "#efecf9"
         ]
       },
       "panel": {
         "role": "neutral",
         "displayName": "Panel White",
+        "canonical": "#ffffff",
         "tonalRamp": [
-          "#545555",
-          "#858686",
-          "#b6b6b6",
-          "#e7e7e7",
-          "#f7f7f7",
-          "#fafafa",
-          "#fcfcfc",
-          "#ffffff"
+          "#262626",
+          "#424242",
+          "#616161",
+          "#808080",
+          "#9e9e9e",
+          "#bdbdbd",
+          "#d9d9d9",
+          "#f2f2f2"
         ]
       },
-      "mat": {
+      "panel-soft": {
         "role": "neutral",
-        "displayName": "Mat Board",
+        "displayName": "Panel Soft",
+        "canonical": "#f4f4f8",
         "tonalRamp": [
-          "#515353",
-          "#818282",
-          "#b1b1b1",
-          "#e0e0e0",
-          "#f9f9f9",
-          "#fbfbfb",
-          "#fdfdfd",
-          "#fefefe"
+          "#20202c",
+          "#37374e",
+          "#4e4e74",
+          "#63639c",
+          "#8b8bb1",
+          "#b1b1c8",
+          "#d3d3df",
+          "#f1f1f4"
         ]
+      },
+      "wash": {
+        "role": "neutral",
+        "displayName": "Wash",
+        "canonical": "rgba(255, 255, 255, 0.62)"
       },
       "ink": {
-        "role": "neutral",
-        "displayName": "Gallery Ink",
+        "role": "primary",
+        "displayName": "Ink",
+        "canonical": "#18181b",
         "tonalRamp": [
-          "#0f1112",
-          "#131516",
-          "#161819",
-          "#191b1d",
-          "#494a4c",
-          "#828384",
-          "#bbbbbc",
-          "#e8e8e9"
+          "#252528",
+          "#3f3f45",
+          "#5c5c66",
+          "#787887",
+          "#9999a3",
+          "#babac0",
+          "#d7d7da",
+          "#f2f2f3"
+        ]
+      },
+      "ink-deep": {
+        "role": "primary",
+        "displayName": "Pure Black",
+        "canonical": "#000000",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#616161",
+          "#808080",
+          "#9e9e9e",
+          "#bdbdbd",
+          "#d9d9d9",
+          "#f2f2f2"
         ]
       },
       "muted": {
         "role": "neutral",
-        "displayName": "Label Grey",
+        "displayName": "Muted",
+        "canonical": "#61616c",
         "tonalRamp": [
-          "#242628",
-          "#35383b",
-          "#464a4d",
-          "#575b60",
-          "#7f8387",
-          "#a7aaad",
-          "#cfd1d2",
-          "#eff0f0"
+          "#252528",
+          "#404045",
+          "#5c5c66",
+          "#797986",
+          "#9999a3",
+          "#bababf",
+          "#d7d7da",
+          "#f2f2f3"
         ]
       },
       "faint": {
         "role": "neutral",
-        "displayName": "Faint Grey",
+        "displayName": "Faint",
+        "canonical": "#a1a1ab",
         "tonalRamp": [
-          "#35383a",
-          "#525658",
-          "#6f7376",
-          "#8c9095",
-          "#aeb2b6",
-          "#c7cacd",
-          "#e1e2e4",
-          "#f5f5f6"
+          "#252528",
+          "#3f3f45",
+          "#5c5c66",
+          "#787887",
+          "#9999a3",
+          "#babac0",
+          "#d7d7da",
+          "#f2f2f3"
         ]
       },
       "line": {
         "role": "neutral",
-        "displayName": "Hairline",
+        "displayName": "Line",
+        "canonical": "#e7e7ee",
         "tonalRamp": [
-          "#484a4b",
-          "#727476",
-          "#9b9ea0",
-          "#c4c7ca",
-          "#e1e3e5",
-          "#eaeced",
-          "#f4f5f5",
-          "#fbfcfc"
+          "#22222b",
+          "#39394b",
+          "#525270",
+          "#6a6a95",
+          "#8f8fad",
+          "#b4b4c6",
+          "#d4d4dd",
+          "#f1f1f4"
         ]
       },
       "hover": {
         "role": "neutral",
-        "displayName": "Hover Grey",
+        "displayName": "Hover",
+        "canonical": "#f0f0f5",
         "tonalRamp": [
-          "#505152",
-          "#7e8080",
-          "#acaeae",
-          "#dbdcdd",
-          "#f5f5f6",
-          "#f8f8f9",
-          "#fbfbfc",
-          "#fefefe"
+          "#21212b",
+          "#38384d",
+          "#505072",
+          "#666699",
+          "#8d8daf",
+          "#b2b2c7",
+          "#d4d4de",
+          "#f1f1f4"
         ]
       },
-      "accent": {
-        "role": "primary",
-        "displayName": "Gallery Green",
-        "tonalRamp": [
-          "#14231f",
-          "#1b332b",
-          "#224337",
-          "#295244",
-          "#567b6e",
-          "#8ba49b",
-          "#c0cec9",
-          "#eaefed"
-        ]
-      },
-      "accent-strong": {
-        "role": "primary",
-        "displayName": "Deep Gallery Green",
-        "tonalRamp": [
-          "#121f1b",
-          "#172b25",
-          "#1c372e",
-          "#214438",
-          "#4f6e64",
-          "#869b94",
-          "#bdc9c5",
-          "#e9edec"
-        ]
-      },
-      "accent-soft": {
-        "role": "primary",
-        "displayName": "Green Wash",
-        "tonalRamp": [
-          "#4c504f",
-          "#787d7b",
-          "#a4aaa7",
-          "#d0d7d4",
-          "#ebf1ee",
-          "#f1f6f3",
-          "#f8faf9",
-          "#fdfdfd"
-        ]
-      },
-      "danger": {
+      "disabled-fill": {
         "role": "neutral",
-        "displayName": "Oxide Red",
+        "displayName": "Disabled Fill",
+        "canonical": "#c9c9d2",
         "tonalRamp": [
-          "#381815",
-          "#57201c",
-          "#752822",
-          "#943028",
-          "#b55d55",
-          "#cc8f8a",
-          "#e3c2bf",
-          "#f6ebea"
+          "#242429",
+          "#3e3e47",
+          "#595969",
+          "#74748b",
+          "#9696a6",
+          "#b8b8c1",
+          "#d6d6db",
+          "#f2f2f3"
         ]
       },
-      "frame": {
+      "track": {
         "role": "neutral",
-        "displayName": "Frame Grey",
+        "displayName": "Track",
+        "canonical": "#ececf3",
         "tonalRamp": [
-          "#3f4142",
-          "#646667",
-          "#898b8d",
-          "#b8bbbd",
-          "#d9dbdd",
-          "#e5e7e8",
-          "#f1f2f2",
-          "#fafbfb"
+          "#20202c",
+          "#37374e",
+          "#4d4d74",
+          "#63639c",
+          "#8b8bb2",
+          "#b1b1c8",
+          "#d3d3df",
+          "#f1f1f4"
         ]
       },
       "placeholder": {
         "role": "neutral",
-        "displayName": "Placeholder Grey",
+        "displayName": "Placeholder",
+        "canonical": "#eceef4",
         "tonalRamp": [
-          "#4b4d4e",
-          "#797b7c",
-          "#a7a9aa",
-          "#d4d6d8",
-          "#edeff1",
-          "#f3f4f5",
-          "#f8f9fa",
-          "#fdfdfd"
+          "#1f232d",
+          "#343b50",
+          "#4a5578",
+          "#5e6ea2",
+          "#8793b5",
+          "#afb6cb",
+          "#d2d5e0",
+          "#f0f1f4"
+        ]
+      },
+      "focus": {
+        "role": "secondary",
+        "displayName": "Focus Violet",
+        "canonical": "#7a72ee",
+        "tonalRamp": [
+          "#14123b",
+          "#1f1a6b",
+          "#261da5",
+          "#281be4",
+          "#635ae2",
+          "#9994e5",
+          "#c7c4ed",
+          "#edecf8"
+        ]
+      },
+      "accent-soft": {
+        "role": "secondary",
+        "displayName": "Lilac Mist",
+        "canonical": "#eeedfd",
+        "tonalRamp": [
+          "#14113b",
+          "#1e196c",
+          "#241ca6",
+          "#2619e6",
+          "#6259e3",
+          "#9893e6",
+          "#c6c4ee",
+          "#edecf8"
+        ]
+      },
+      "lilac": {
+        "role": "tertiary",
+        "displayName": "Lilac",
+        "canonical": "#dedafd",
+        "tonalRamp": [
+          "#140f3e",
+          "#1e1471",
+          "#2513ae",
+          "#270df2",
+          "#6251ec",
+          "#998eeb",
+          "#c7c1f0",
+          "#edebf9"
+        ]
+      },
+      "sky": {
+        "role": "tertiary",
+        "displayName": "Sky",
+        "canonical": "#d5eafb",
+        "tonalRamp": [
+          "#11293c",
+          "#17476d",
+          "#1968a8",
+          "#168be9",
+          "#57a6e6",
+          "#92c1e8",
+          "#c3dbee",
+          "#ecf3f9"
+        ]
+      },
+      "mint": {
+        "role": "tertiary",
+        "displayName": "Mint",
+        "canonical": "#ddf3d9",
+        "tonalRamp": [
+          "#1d3419",
+          "#305d27",
+          "#428e34",
+          "#52c23d",
+          "#7fcb71",
+          "#aad8a2",
+          "#cfe6cb",
+          "#f0f6ee"
+        ]
+      },
+      "peach": {
+        "role": "tertiary",
+        "displayName": "Peach",
+        "canonical": "#fbe2db",
+        "tonalRamp": [
+          "#3b1a11",
+          "#6c2b19",
+          "#a63a1c",
+          "#e5461a",
+          "#e37759",
+          "#e6a593",
+          "#eecdc4",
+          "#f8efec"
+        ]
+      },
+      "well-frame": {
+        "role": "tertiary",
+        "displayName": "Frame Well",
+        "canonical": "#efedfe",
+        "tonalRamp": [
+          "#140f3e",
+          "#1f1471",
+          "#2614ae",
+          "#280df2",
+          "#6351eb",
+          "#998eeb",
+          "#c7c1f0",
+          "#edebf9"
+        ]
+      },
+      "well-background": {
+        "role": "tertiary",
+        "displayName": "Background Well",
+        "canonical": "#fdf0ec",
+        "tonalRamp": [
+          "#3b1b11",
+          "#6c2c18",
+          "#a73c1b",
+          "#e74918",
+          "#e47958",
+          "#e7a693",
+          "#eecec4",
+          "#f8efec"
+        ]
+      },
+      "well-text": {
+        "role": "tertiary",
+        "displayName": "Text Well",
+        "canonical": "#eaf4fd",
+        "tonalRamp": [
+          "#11273c",
+          "#17456d",
+          "#1965a8",
+          "#1685e9",
+          "#57a2e6",
+          "#92bfe8",
+          "#c3daee",
+          "#ecf3f9"
+        ]
+      },
+      "well-extras": {
+        "role": "tertiary",
+        "displayName": "Extras Well",
+        "canonical": "#edf8eb",
+        "tonalRamp": [
+          "#1e331a",
+          "#315b29",
+          "#448b37",
+          "#55bd42",
+          "#81c874",
+          "#abd6a4",
+          "#d0e5cc",
+          "#f0f6ef"
+        ]
+      },
+      "fill-from": {
+        "role": "tertiary",
+        "displayName": "Fill Mint",
+        "canonical": "#a7e4c4",
+        "tonalRamp": [
+          "#183426",
+          "#275e41",
+          "#338f5f",
+          "#3cc37c",
+          "#70cc9c",
+          "#a1d8bb",
+          "#cbe7d8",
+          "#eef6f2"
+        ]
+      },
+      "fill-to": {
+        "role": "tertiary",
+        "displayName": "Fill Sky",
+        "canonical": "#8cc3f5",
+        "tonalRamp": [
+          "#10273c",
+          "#17446e",
+          "#1864aa",
+          "#1485eb",
+          "#55a2e7",
+          "#91bfe8",
+          "#c3daef",
+          "#ecf3f9"
+        ]
+      },
+      "guide": {
+        "role": "tertiary",
+        "displayName": "Guide Pink",
+        "canonical": "#e53874",
+        "tonalRamp": [
+          "#3a1220",
+          "#6a1a36",
+          "#a31e4d",
+          "#e21d61",
+          "#e15c8a",
+          "#e595b0",
+          "#edc5d3",
+          "#f8ecf0"
+        ]
+      },
+      "danger": {
+        "role": "neutral",
+        "displayName": "Danger",
+        "canonical": "#c2412f",
+        "tonalRamp": [
+          "#361a16",
+          "#622a23",
+          "#96392c",
+          "#cd4532",
+          "#d37669",
+          "#dca59d",
+          "#e9cdc9",
+          "#f7efee"
         ]
       }
     },
     "typographyMeta": {
       "headline": {
         "displayName": "Headline",
-        "purpose": "The empty-stage prompt only."
+        "purpose": "Dialog titles."
       },
       "title": {
         "displayName": "Title",
-        "purpose": "The Monkups wordmark in the top bar."
+        "purpose": "Inspector group headings, library and batch section titles."
+      },
+      "brand": {
+        "displayName": "Brand",
+        "purpose": "Top-bar wordmark."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Every control, tab and body text; the root size."
-      },
-      "caption": {
-        "displayName": "Caption",
-        "purpose": "Hints, the Replace image button, card tags."
+        "purpose": "Controls and running text."
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Uppercase tracked inspector section headings and the wall label, with tabular figures."
+        "purpose": "Captions, hints, field labels, chips, tab labels."
+      },
+      "label-strong": {
+        "displayName": "Label Strong",
+        "purpose": "Preset and batch item names, active selector text."
+      },
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "Usage and size lines, badges, counts."
       }
     },
     "shadows": [
       {
-        "name": "hung-print",
-        "value": "0 28px 48px -16px rgba(27, 29, 31, 0.3)",
-        "purpose": "Drop shadow under the stage mat."
+        "name": "card",
+        "value": "0 1px 2px rgba(40, 40, 90, 0.04), 0 18px 40px -24px rgba(60, 56, 140, 0.28)",
+        "purpose": "Inspector card, stage card, top-bar pills."
       },
       {
-        "name": "floating-dialog",
-        "value": "0 24px 64px -16px rgba(27, 29, 31, 0.4)",
-        "purpose": "Library modal, over a rgba(27, 29, 31, 0.35) backdrop."
+        "name": "mockup-lift",
+        "value": "0 0 0 10px rgba(255, 255, 255, 0.95), 0 0 0 11px rgba(120, 116, 200, 0.14), 0 40px 70px -30px rgba(60, 56, 140, 0.45)",
+        "purpose": "White ring and drop under the mockup on the stage."
       },
       {
-        "name": "thumb-lift",
-        "value": "0 0 0 1px #a9aeb3, 0 1px 2px rgba(27, 29, 31, 0.15)",
-        "purpose": "Slider thumbs only."
+        "name": "dialog",
+        "value": "0 40px 90px -30px rgba(40, 36, 110, 0.5)",
+        "purpose": "Modals, over a rgba(60, 56, 120, 0.22) backdrop with 6px blur."
       },
       {
-        "name": "mat-rings",
-        "value": "0 0 0 1px #cfd2d4, 0 0 0 6px #fbfbfa, 0 0 0 7px #cfd2d4, 0 0 0 40px #f8f8f7, 0 0 0 41px #d9dcdf",
-        "purpose": "The bevelled passe-partout drawn around the stage, layered before hung-print."
+        "name": "ink-lift",
+        "value": "0 4px 10px -4px rgba(24, 24, 27, 0.5)",
+        "purpose": "Active segment."
       },
       {
-        "name": "focus-ring",
-        "value": "outline: 2px solid #2c5a4a; outline-offset: 2px",
-        "purpose": "Global :focus-visible treatment."
+        "name": "ink-lift-tab",
+        "value": "0 6px 14px -6px rgba(24, 24, 27, 0.55)",
+        "purpose": "Active inspector tab."
+      },
+      {
+        "name": "ink-hover",
+        "value": "0 10px 20px -10px rgba(24, 24, 27, 0.55)",
+        "purpose": "Primary button hover."
+      },
+      {
+        "name": "preview-hover",
+        "value": "0 0 0 2px #18181b, 0 16px 30px -18px rgba(60, 56, 140, 0.5)",
+        "purpose": "Library card hover and selection."
       }
     ],
     "motion": [
       {
         "name": "control",
-        "value": "120ms ease-out",
-        "purpose": "Button background, border and colour changes."
+        "value": "140ms ease-out",
+        "purpose": "Background, border, color, shadow and transform on buttons, sliders, progress."
       },
       {
-        "name": "card",
-        "value": "160ms ease-out",
-        "purpose": "Library card preview rings on hover and active."
+        "name": "press",
+        "value": "transform: scale(0.97)",
+        "purpose": "Button active state."
+      },
+      {
+        "name": "card-lift",
+        "value": "180ms ease-out, translateY(-2px)",
+        "purpose": "Library card hover."
       },
       {
         "name": "mat",
-        "value": "180ms ease-out",
-        "purpose": "Stage mat recolouring while a file is dragged over."
+        "value": "200ms ease-out",
+        "purpose": "Mockup ring color change while dragging a file."
       },
       {
-        "name": "reduced",
+        "name": "empty-icon",
+        "value": "220ms cubic-bezier(0.2, 0.8, 0.2, 1), translateY(-3px)",
+        "purpose": "Empty-state icon hover rise."
+      },
+      {
+        "name": "reduced-motion",
         "value": "transition: none",
-        "purpose": "All transitions removed under prefers-reduced-motion: reduce."
+        "purpose": "All transitions off under prefers-reduced-motion."
       }
     ],
     "breakpoints": [
       {
-        "name": "stacked",
-        "value": "860px",
-        "purpose": "At or below, the inspector moves under the wall in a single column."
+        "name": "stack",
+        "value": "860px"
       }
     ]
   },
   "components": [
     {
-      "name": "Button",
-      "kind": "button",
-      "refersTo": "button",
-      "description": "Default flat control on a 32px row.",
-      "html": "<button class=\"ds-btn\">Copy</button>",
-      "css": ".ds-btn{font:13px/1.45 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;color:#1b1d1f;background:#fff;border:1px solid #d9dcdf;border-radius:7px;padding:6px 10px;min-height:32px;cursor:pointer;transition:background-color 120ms ease-out,border-color 120ms ease-out,color 120ms ease-out}.ds-btn:hover{background:#f2f3f4}.ds-btn:focus-visible{outline:2px solid #2c5a4a;outline-offset:2px}"
-    },
-    {
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Export only; the one filled green control.",
-      "html": "<button class=\"ds-btn-primary\">Export</button>",
-      "css": ".ds-btn-primary{font:600 13px/1.45 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;color:#fff;background:#2c5a4a;border:1px solid #2c5a4a;border-radius:7px;padding:6px 18px;min-height:32px;cursor:pointer;transition:background-color 120ms ease-out}.ds-btn-primary:hover{background:#234a3d}.ds-btn-primary:focus-visible{outline:2px solid #2c5a4a;outline-offset:2px}"
+      "description": "The one ink pill that exports.",
+      "html": "<button class=\"ds-btn-primary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 4v11\"/><path d=\"M7.5 10.5 12 15l4.5-4.5\"/><path d=\"M5 19h14\"/></svg>Export</button>",
+      "css": ".ds-btn-primary{font-family:'Hanken Grotesk Variable',system-ui,sans-serif;font-size:13px;display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:7px 20px;border:1px solid #18181b;border-radius:999px;background:#18181b;color:#fff;font-weight:600;cursor:pointer;transition:background-color 140ms ease-out,box-shadow 140ms ease-out,transform 140ms ease-out}.ds-btn-primary:hover{background:#000;box-shadow:0 10px 20px -10px rgba(24,24,27,.55)}.ds-btn-primary:active{transform:scale(.97)}.ds-btn-primary:focus-visible{outline:2px solid #7a72ee;outline-offset:2px}"
     },
     {
-      "name": "Segmented Control",
-      "kind": "nav",
-      "refersTo": "segment-active",
-      "description": "Mode switch; the active segment is solid ink.",
-      "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">PNG</button><button>JPEG</button><button>MP4</button></div>",
-      "css": ".ds-seg{display:inline-flex;border:1px solid #d9dcdf;border-radius:7px;overflow:hidden;background:#fff;font:13px/1.45 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif}.ds-seg button{font:inherit;border:0;background:none;min-height:30px;padding:4px 10px;color:#1b1d1f;cursor:pointer}.ds-seg button+button{border-left:1px solid #d9dcdf}.ds-seg button:hover{background:#f2f3f4}.ds-seg button[aria-pressed=true]{background:#1b1d1f;color:#fff}.ds-seg button:focus-visible{outline:2px solid #2c5a4a;outline-offset:-2px}"
+      "name": "Default Button",
+      "kind": "button",
+      "refersTo": "button-default",
+      "description": "White pill for secondary actions like Copy and Batch.",
+      "html": "<button class=\"ds-btn\">Copy</button>",
+      "css": ".ds-btn{font-family:'Hanken Grotesk Variable',system-ui,sans-serif;font-size:13px;display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:7px 14px;border:1px solid #e7e7ee;border-radius:999px;background:#fff;color:#18181b;cursor:pointer;transition:background-color 140ms ease-out,transform 140ms ease-out}.ds-btn:hover{background:#f0f0f5}.ds-btn:active{transform:scale(.97)}.ds-btn:focus-visible{outline:2px solid #7a72ee;outline-offset:2px}"
     },
     {
-      "name": "Choice Group",
+      "name": "Segment",
       "kind": "chip",
-      "refersTo": "choice-active",
-      "description": "Inspector option row; the active choice is green.",
-      "html": "<div class=\"ds-choice\"><button>None</button><button>Solid</button><button aria-pressed=\"true\">Gradient</button><button>Image</button></div>",
-      "css": ".ds-choice{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:268px;font:13px/1.45 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif}.ds-choice button{font:inherit;color:#1b1d1f;background:#fff;border:1px solid #d9dcdf;border-radius:7px;padding:6px 4px;min-height:32px;cursor:pointer;transition:background-color 120ms ease-out}.ds-choice button:hover{background:#f2f3f4}.ds-choice button[aria-pressed=true]{border-color:#2c5a4a;background:#e6eeea;color:#2c5a4a;font-weight:550;box-shadow:inset 0 0 0 1px #2c5a4a}.ds-choice button:focus-visible{outline:2px solid #2c5a4a;outline-offset:2px}"
+      "refersTo": "segment-active",
+      "description": "Pill tray with the active option inked.",
+      "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">PNG</button><button aria-pressed=\"false\">JPG</button><button aria-pressed=\"false\">WebP</button></div>",
+      "css": ".ds-seg{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:#f4f4f8}.ds-seg button{font-family:'Hanken Grotesk Variable',system-ui,sans-serif;font-size:13px;min-height:30px;padding:4px 12px;border:0;border-radius:999px;background:none;color:#61616c;cursor:pointer;transition:background-color 140ms ease-out,color 140ms ease-out}.ds-seg button:hover{background:rgba(255,255,255,.85);color:#18181b}.ds-seg button[aria-pressed=true]{background:#18181b;color:#fff;font-weight:550;box-shadow:0 4px 10px -4px rgba(24,24,27,.5)}.ds-seg button:focus-visible{outline:2px solid #7a72ee;outline-offset:2px}"
     },
     {
-      "name": "Text Input",
+      "name": "Text Field",
       "kind": "input",
-      "refersTo": "input",
-      "description": "Hairline field; focus is the global green outline.",
+      "refersTo": "input-field",
+      "description": "Soft pill field that turns white with a violet border on focus.",
       "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"Project name\">",
-      "css": ".ds-input{font:13px/1.45 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;color:#1b1d1f;background:#fff;border:1px solid #d9dcdf;border-radius:7px;padding:6px 10px;min-height:32px;width:240px}.ds-input::placeholder{color:#5f6469}.ds-input:focus-visible{outline:2px solid #2c5a4a;outline-offset:2px}"
+      "css": ".ds-input{font-family:'Hanken Grotesk Variable',system-ui,sans-serif;font-size:13px;min-height:36px;width:240px;padding:7px 14px;border:1px solid transparent;border-radius:999px;background:#f4f4f8;color:#18181b;outline:none;transition:border-color 140ms ease-out,background-color 140ms ease-out}.ds-input::placeholder{color:#61616c}.ds-input:hover{border-color:#e7e7ee}.ds-input:focus{background:#fff;border-color:#7a72ee}"
+    },
+    {
+      "name": "Slider",
+      "kind": "input",
+      "refersTo": "track",
+      "description": "Track fills mint-to-sky up to a white ink-ringed thumb.",
+      "html": "<input class=\"ds-range\" type=\"range\" value=\"60\" style=\"--fill:60%\">",
+      "css": ".ds-range{--track:linear-gradient(90deg,#a7e4c4,#8cc3f5) 0 0/var(--fill,0%) 100% no-repeat,#ececf3;width:220px;height:22px;margin:0;background:none;appearance:none;cursor:pointer}.ds-range::-webkit-slider-runnable-track{height:6px;border-radius:999px;background:var(--track)}.ds-range::-moz-range-track{height:6px;border-radius:999px;background:var(--track)}.ds-range::-webkit-slider-thumb{appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #18181b,0 4px 8px -2px rgba(24,24,27,.3);transition:transform 140ms ease-out}.ds-range::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #18181b,0 4px 8px -2px rgba(24,24,27,.3)}.ds-range:hover::-webkit-slider-thumb{transform:scale(1.12)}.ds-range:focus-visible{outline:none}.ds-range:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 2px #7a72ee,0 0 0 6px #dedafd}"
+    },
+    {
+      "name": "Inspector Card",
+      "kind": "card",
+      "refersTo": "card-panel",
+      "description": "White 28px card with the soft long shadow, on the haze, holding a light group heading.",
+      "html": "<div class=\"ds-haze\"><section class=\"ds-card\"><h3>Frame</h3><p>Device and style for the mockup.</p></section></div>",
+      "css": ".ds-haze{padding:24px;background:radial-gradient(60% 55% at 0% 0%,#c9cdf7 0%,transparent 70%),radial-gradient(55% 60% at 100% 100%,#dcd4fb 0%,transparent 70%),#e9ebfa}.ds-card{font-family:'Hanken Grotesk Variable',system-ui,sans-serif;font-size:13px;width:260px;padding:18px;border-radius:28px;background:#fff;box-shadow:0 1px 2px rgba(40,40,90,.04),0 18px 40px -24px rgba(60,56,140,.28);color:#18181b}.ds-card h3{margin:0 0 4px;font-size:17px;font-weight:400;letter-spacing:-.01em}.ds-card p{margin:0;font-size:12px;color:#61616c}"
     },
     {
       "name": "Inspector Tabs",
       "kind": "nav",
       "refersTo": "tab-active",
-      "description": "Flat tabs; active is ink with a green underline.",
-      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button role=\"tab\">Frame</button><button role=\"tab\" aria-selected=\"true\">Background</button><button role=\"tab\">Extras</button></div>",
-      "css": ".ds-tabs{display:flex;width:300px;padding:0 8px;border-bottom:1px solid #d9dcdf;background:#fff;font:13px/1.45 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif}.ds-tabs button{flex:1;font:inherit;border:0;background:none;min-height:44px;color:#5f6469;cursor:pointer}.ds-tabs button:hover{color:#1b1d1f}.ds-tabs button[aria-selected=true]{color:#1b1d1f;font-weight:600;box-shadow:inset 0 -2px 0 #2c5a4a}.ds-tabs button:focus-visible{outline:2px solid #2c5a4a;outline-offset:-2px}"
+      "description": "Icon-over-label tabs in a soft tray; the active tab is ink.",
+      "html": "<div class=\"ds-tabs\"><button aria-selected=\"true\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 4v11\"/><path d=\"M7.5 10.5 12 15l4.5-4.5\"/><path d=\"M5 19h14\"/></svg>Frame</button><button aria-selected=\"false\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 4v11\"/><path d=\"M7.5 10.5 12 15l4.5-4.5\"/><path d=\"M5 19h14\"/></svg>Background</button><button aria-selected=\"false\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 4v11\"/><path d=\"M7.5 10.5 12 15l4.5-4.5\"/><path d=\"M5 19h14\"/></svg>Text</button></div>",
+      "css": ".ds-tabs{display:flex;gap:2px;width:300px;padding:4px;border-radius:26px;background:#f4f4f8}.ds-tabs button{font-family:'Hanken Grotesk Variable',system-ui,sans-serif;font-size:13px;flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:50px;padding:4px 2px;border:0;border-radius:22px;background:none;font-size:12px;color:#61616c;cursor:pointer;transition:background-color 140ms ease-out,color 140ms ease-out}.ds-tabs button:hover{background:rgba(255,255,255,.85);color:#18181b}.ds-tabs button[aria-selected=true]{background:#18181b;color:#fff;font-weight:550;box-shadow:0 6px 14px -6px rgba(24,24,27,.55)}.ds-tabs button:focus-visible{outline:2px solid #7a72ee;outline-offset:2px}"
     },
     {
-      "name": "Slider",
-      "kind": "input",
-      "refersTo": "input",
-      "description": "Neutral hairline slider with labelled value; green only on focus.",
-      "html": "<label class=\"ds-range\"><span class=\"ds-range-head\"><span>Angle</span><output>135°</output></span><input type=\"range\" min=\"0\" max=\"360\" value=\"135\"></label>",
-      "css": ".ds-range{display:grid;gap:2px;width:268px;font:13px/1.45 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;color:#1b1d1f}.ds-range-head{display:flex;justify-content:space-between}.ds-range output{color:#5f6469;font-variant-numeric:tabular-nums}.ds-range input{width:100%;height:20px;margin:0;background:none;appearance:none;cursor:pointer}.ds-range input::-webkit-slider-runnable-track{height:2px;background:#d9dcdf}.ds-range input::-webkit-slider-thumb{appearance:none;width:14px;height:14px;margin-top:-6px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #a9aeb3,0 1px 2px rgba(27,29,31,.15)}.ds-range input:hover::-webkit-slider-thumb{box-shadow:0 0 0 1px #1b1d1f,0 1px 2px rgba(27,29,31,.15)}.ds-range input:focus-visible{outline:none}.ds-range input:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 2px #2c5a4a,0 0 0 5px #e6eeea}"
-    },
-    {
-      "name": "Section Label",
+      "name": "Destination Row",
       "kind": "custom",
-      "refersTo": "label",
-      "description": "Wall-label style inspector group heading.",
-      "html": "<div class=\"ds-group\"><h3 class=\"ds-label\">Fill</h3><p class=\"ds-hint\">Pick a background.</p></div>",
-      "css": ".ds-group{display:grid;gap:10px;padding:16px;width:300px;background:#fff;border-bottom:1px solid #d9dcdf;font:13px/1.45 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif}.ds-label{margin:0;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#5f6469}.ds-hint{margin:0;font-size:12px;color:#5f6469}"
+      "refersTo": "platform-tile-social",
+      "description": "Ratio preset row with a pastel platform tile; selected turns white with an ink ring.",
+      "html": "<button class=\"ds-preset\" aria-pressed=\"true\"><span class=\"ds-tile\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><rect x=\"2.5\" y=\"2.5\" width=\"19\" height=\"19\" rx=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"4.5\"/><circle cx=\"17.5\" cy=\"6.5\" r=\"0.8\" fill=\"currentColor\"/></svg></span><span class=\"ds-meta\"><b>Instagram post</b><small>Feed, square</small></span><small>1080 x 1080</small></button>",
+      "css": ".ds-preset{font-family:'Hanken Grotesk Variable',system-ui,sans-serif;font-size:13px;display:grid;grid-template-columns:30px 1fr auto;align-items:center;gap:8px;width:280px;min-height:42px;padding:6px 12px 6px 6px;border:1px solid transparent;border-radius:16px;background:#f4f4f8;color:#18181b;text-align:left;cursor:pointer}.ds-preset:hover{background:#f0f0f5}.ds-preset[aria-pressed=true]{border-color:#18181b;background:#fff;box-shadow:inset 0 0 0 1px #18181b}.ds-preset:focus-visible{outline:2px solid #7a72ee;outline-offset:2px}.ds-tile{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:#dedafd}.ds-meta{display:grid;line-height:1.25}.ds-meta b{font-size:12px;font-weight:550}.ds-meta small,.ds-preset>small{font-size:11px;color:#61616c;font-variant-numeric:tabular-nums}"
     },
     {
-      "name": "Stage Mat",
-      "kind": "card",
-      "description": "Signature passe-partout around the stage; recolours green on drag-over.",
-      "html": "<div class=\"ds-wall\"><div class=\"ds-mat\"></div><p class=\"ds-wall-label\"><span>1920 × 1440</span><span>4:3</span><span>PNG · 1x</span></p></div>",
-      "css": ".ds-wall{display:grid;justify-items:center;gap:56px;padding:56px 56px 16px;background:#eceef0;font:13px/1.45 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif}.ds-mat{width:200px;height:150px;background:#e9ebed;box-shadow:0 0 0 1px #cfd2d4,0 0 0 6px #fbfbfa,0 0 0 7px #cfd2d4,0 0 0 40px #f8f8f7,0 0 0 41px #d9dcdf,0 28px 48px -16px rgba(27,29,31,.3);transition:box-shadow 180ms ease-out}.ds-mat:hover{box-shadow:0 0 0 1px #2c5a4a,0 0 0 6px #e6eeea,0 0 0 7px #2c5a4a,0 0 0 40px #e6eeea,0 0 0 41px #2c5a4a,0 28px 48px -16px rgba(27,29,31,.3)}.ds-wall-label{display:flex;gap:18px;margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#5f6469;font-variant-numeric:tabular-nums}.ds-wall-label span:first-child{color:#1b1d1f;font-weight:600}"
+      "name": "Status Chips",
+      "kind": "chip",
+      "refersTo": "chip-status",
+      "description": "Stage label pills: lead in ink, status mint, notice peach.",
+      "html": "<p class=\"ds-label\"><span>1080 x 1080</span><span>PNG</span><span class=\"ok\">Copied</span><span class=\"notice\">Video exceeds limit</span></p>",
+      "css": ".ds-label{font-family:'Hanken Grotesk Variable',system-ui,sans-serif;font-size:13px;display:flex;flex-wrap:wrap;gap:6px;margin:0;font-size:12px;color:#61616c;font-variant-numeric:tabular-nums}.ds-label span{padding:5px 12px;border-radius:999px;background:#fff;box-shadow:0 1px 2px rgba(40,40,90,.06)}.ds-label span:first-child{background:#18181b;color:#fff;font-weight:600}.ds-label .ok{background:#ddf3d9;color:#18181b}.ds-label .notice{background:#fbe2db;color:#c2412f}"
     }
   ],
   "narrative": {
-    "northStar": "The Passe-partout",
-    "overview": "The editor is a gallery wall and the stage is a matted print hung on it. Everything that is not the print is wall, mat, or label: a cool gallery-white field, white panels separated by one-pixel hairlines, and a single wall label under the work that states what will be exported. The interface recedes so the canvas reads first; the product is the picture, not the tool.\n\nDensity is quiet and compact. Controls sit at 13px on a 32px row, inspector groups are separated by hairlines rather than cards, and the chrome is light, flat and achromatic. Colour is spent once: a deep gallery green marks the active choice, keyboard focus and the Export action, and nothing else. The editor deliberately refuses the dark left sidebar of stacked sections that mockup tools usually ship; the inspector is a light, tabbed panel on the right.",
+    "northStar": "The Pastel Haze",
+    "overview": "The editor is a soft, airy workspace: white rounded cards float on a diffuse pastel haze, and the mockup sits on its own translucent card like a featured tile. Everything is a pill or a generously rounded card; nothing is boxed by hairlines. The haze carries the color so the chrome can stay white, and a single near-black ink marks whatever is currently chosen.\n\nDensity is moderate and calm: 13px body text, 36px controls, large light headings that read as labels for a section rather than shouting. Depth comes from long, low-opacity, blue-violet shadows, never from borders. The editor is light mode only.\n\nThe system ends at the exported stage. Device frames, frame styles, the Focus Zoom camera, the watermark and the stage's system font render into exported images and are not editor chrome; none of the rules below apply to them, and no editor chrome may enter the stage node.",
     "keyCharacteristics": [
-      "Light, cool, achromatic chrome; one reserved green.",
-      "The stage is framed by a bevelled mat drawn entirely with stacked box-shadow rings.",
-      "Hairline separation (1px) instead of cards or fills.",
-      "Small-caps, letter-spaced labels in the manner of a museum wall label, with tabular figures.",
-      "System UI sans throughout; hierarchy by weight and case, not size."
+      "Pastel haze ground: four radial blushes (periwinkle, sky, peach, lilac) over a pale periwinkle base, fixed to the viewport.",
+      "White cards at 28px radius with a soft long shadow; the stage card is a translucent white wash.",
+      "Near-black ink fills the active option in every selector: segments, tabs, choice grids, packs, and the Export pill.",
+      "Purple focus ring and selection outlines; a pink guide color for editor-only snap and focus overlays.",
+      "Pastel tints (lilac, sky, mint, peach) for platform tiles, status chips and per-tab tile wells.",
+      "Mint-to-sky gradient for every fill that shows progress or amount.",
+      "Hanken Grotesk Variable throughout; Hugeicons as the only icon system."
     ],
     "rules": [
       {
-        "name": "The One Reserved Colour Rule",
-        "body": "Gallery Green appears only on the active choice, focus, and Export (plus the drag-over mat). It never decorates, never fills a panel, never colours an idle control. Sliders stay neutral until focused.",
+        "name": "The Ink Means Chosen Rule",
+        "body": "The active option in any selector is a solid ink fill with white text and weight 550. Thumbnail-bearing choices (tiles, screens, ratio presets, batch items) instead turn white with a 1px ink border plus a 1px inset ink ring. Nothing else is ever filled with ink except the primary Export action.",
         "section": "colors"
       },
       {
-        "name": "The Ink-for-Segments Rule",
-        "body": "The top-bar segmented controls (format, scale, library tabs) mark the active option in solid Gallery Ink with white text; inspector choices mark it in green. Mode switches are ink; content choices are green.",
+        "name": "The Violet Is Focus Rule",
+        "body": "#7a72ee appears only for focus and stage selection. A resting control is never violet.",
         "section": "colors"
       },
       {
-        "name": "The Wall Label Rule",
-        "body": "Uppercase tracking is reserved for labels that name or measure (section headings, dimensions, ratio, format). It is never used for prose, buttons, or decorative lead-ins.",
+        "name": "The Haze Holds The Color Rule",
+        "body": "Saturated color lives in the background blushes and the four pastels. Surfaces stay white or near-white.",
+        "section": "colors"
+      },
+      {
+        "name": "The Light Heading Rule",
+        "body": "Section headings are bigger and lighter than body text (17px/400, 26px/300), never bold, never uppercase.",
         "section": "typography"
       },
       {
-        "name": "The Tabular Figures Rule",
-        "body": "Every number the user reads as a value (slider outputs, the wall label) uses tabular figures so rows never shift as values change.",
-        "section": "typography"
-      },
-      {
-        "name": "The Flat-Chrome Rule",
-        "body": "Interface surfaces never cast shadows. Only the print and the dialog are lifted off the wall.",
-        "section": "elevation"
-      },
-      {
-        "name": "The Mat-Ring Rule",
-        "body": "Frames and mats are drawn with stacked spread-only box-shadow rings (no blur), never with borders or nested wrappers. Library card previews use the same device at small scale.",
+        "name": "The Shadow Not Line Rule",
+        "body": "A surface is separated by shadow and tone. A 1px Line appears only as an internal divider or an input's hover border.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "Do spend Gallery Green only on the active choice, focus, Export and the drag-over mat.",
-      "Do separate regions with 1px Hairline (#d9dcdf) borders, not fills or cards.",
-      "Do draw frames and mats with spread-only box-shadow rings and keep artwork corners square.",
-      "Do use 11px uppercase labels with 0.06em tracking and tabular figures for anything that names or measures.",
-      "Do keep controls at 13px on a 32px row with a 7px radius.",
-      "Do disable all transitions under `prefers-reduced-motion: reduce`."
+      "Do set every active choice in solid Ink (#18181b) with white weight-550 text, or as a white tile with a 1px ink border plus inset ink ring when it carries a thumbnail.",
+      "Do float chrome as white or Wash cards with the Card shadow on the pastel haze; never on a flat gray.",
+      "Do use Focus Violet (#7a72ee) for focus and stage selection only.",
+      "Do fill any amount or progress with the mint-to-sky gradient (#a7e4c4 to #8cc3f5) on the #ececf3 track.",
+      "Do tint category marks with lilac (social), sky (store), mint (standard sizes) and give each inspector tab its own pastel well.",
+      "Do keep headings light and large (17px/400 sections, 26px/300 dialog titles).",
+      "Do draw every icon with Hugeicons at 1.5px stroke, including platform brand marks.",
+      "Do keep editor rules out of the export stage; the stage keeps its system font and its own styles."
     ],
     "donts": [
-      "Don't colour idle controls, slider tracks or panels with the accent.",
-      "Don't put shadows on the top bar, inspector, groups or buttons.",
-      "Don't introduce a display face or large type in the chrome; the largest editor text is the 18px empty-stage prompt.",
-      "Don't use uppercase tracking for prose, buttons or lead-in lines above headings.",
-      "Don't let editor chrome styles reach the export stage; rules below the \"Export stage\" comment in `src/styles.css` render into images and are not part of this system."
+      "Don't separate surfaces with hairline borders; use shadow and tone.",
+      "Don't use bold or uppercase headings.",
+      "Don't introduce a second icon set, emoji or text glyphs as icons.",
+      "Don't add a dark theme; the editor is light mode only.",
+      "Don't use square corners or small radii on controls; controls are pills.",
+      "Don't use Guide Pink (#e53874) outside editor-only stage overlays."
     ]
   }
 }

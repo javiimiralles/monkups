@@ -1,3 +1,4 @@
+import { HugeiconsIcon } from '@hugeicons/react'
 import type { ReactNode } from 'react'
 import { deviceAspect, fitBox, getDevice, type Device } from '../domain/devices'
 import {
@@ -8,12 +9,14 @@ import {
   shadowCss,
   type Background,
   type PatternKind,
+  getRatio,
   type RatioId,
   type SceneKind,
   type ShadowMode,
 } from '../domain/scene'
 import type { FrameStyle } from '../domain/styles'
 import { DeviceFrame } from './DeviceFrame'
+import { RATIO_ICONS } from './destinationIcons'
 
 // Thumbnails draw a small virtual scene with the same code as the stage, then scale it down,
 // so every option previews exactly what it applies.
@@ -63,7 +66,7 @@ export const RadiusPreview = ({ radius }: { radius: number }) => (
 )
 
 export const ShadowPreview = ({ mode }: { mode: ShadowMode }) => (
-  <Mini background="var(--wall)" zoom>
+  <Mini background="var(--panel-soft)" zoom>
     <Corner shadow={shadowCss(mode, 55)} />
   </Mini>
 )
@@ -144,6 +147,17 @@ export function RatioPreview({ ratio }: { ratio: RatioId }) {
   return (
     <span className="thumb thumb-ratio" aria-hidden="true">
       <span style={{ width: Math.max(4, Math.round(width * scale)), height: Math.max(4, Math.round(height * scale)) }} />
+    </span>
+  )
+}
+
+/** The destination's platform mark on a tinted tile; presets with no platform fall back to their ratio shape. */
+export function PlatformTile({ ratio }: { ratio: RatioId }) {
+  const icon = RATIO_ICONS[ratio]
+  if (!icon) return <RatioPreview ratio={ratio} />
+  return (
+    <span className={`platform-tile ${getRatio(ratio).group}`} aria-hidden="true">
+      <HugeiconsIcon icon={icon} size={16} />
     </span>
   )
 }

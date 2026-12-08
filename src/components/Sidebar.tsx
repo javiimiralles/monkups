@@ -1,4 +1,32 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import {
+  Add01Icon,
+  AlignBottomIcon,
+  AlignHorizontalCenterIcon,
+  AlignLeftIcon,
+  AlignRightIcon,
+  AlignTopIcon,
+  AlignVerticalCenterIcon,
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
+  ArrowUpRight01Icon,
+  Cancel01Icon,
+  CircleIcon,
+  CursorPointer01Icon,
+  Delete02Icon,
+  HighlighterIcon,
+  Image01Icon,
+  MagicWand01Icon,
+  PaintBoardIcon,
+  RecordIcon,
+  SmartPhone01Icon,
+  SparklesIcon,
+  Square01Icon,
+  SquareLock02Icon,
+  StopCircleIcon,
+  TextFontIcon,
+} from '@hugeicons/core-free-icons'
+import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { alignRectDelta, computeScreenRects, type AlignEdge } from '../domain/alignment'
 import {
   ANIMATION_PRESETS,
@@ -88,6 +116,7 @@ import {
   FillPreview,
   PatternPreview,
   RadiusPreview,
+  PlatformTile,
   RatioPreview,
   ScenePreview,
   ShadowPreview,
@@ -102,6 +131,13 @@ const TABS: [Tab, string][] = [
   ['text', 'Text'],
   ['extras', 'Extras'],
 ]
+
+const TAB_ICONS: Record<Tab, IconSvgElement> = {
+  frame: SmartPhone01Icon,
+  background: PaintBoardIcon,
+  text: TextFontIcon,
+  extras: SparklesIcon,
+}
 
 const ANGLE_LABELS: Record<AnglePreset, string> = {
   front: 'Front',
@@ -190,6 +226,8 @@ function Range({
         max={max}
         step={step}
         value={value}
+        // Paints the filled part of the track up to the thumb.
+        style={{ '--fill': `${max > min ? ((value - min) / (max - min)) * 100 : 0}%` } as CSSProperties}
         aria-valuetext={format || unit ? displayValue : undefined}
         disabled={disabled}
         onChange={(e) => onChange(+e.target.value)}
@@ -202,68 +240,32 @@ const ALIGN_ACTIONS: { edge: AlignEdge; label: string; icon: ReactNode }[] = [
   {
     edge: 'left',
     label: 'Align left',
-    icon: (
-      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-        <path d="M2.5 2.5v11" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-        <rect x="5" y="4" width="8.5" height="3" rx="0.8" fill="currentColor" />
-        <rect x="5" y="9" width="5.5" height="3" rx="0.8" fill="currentColor" />
-      </svg>
-    ),
+    icon: <HugeiconsIcon icon={AlignLeftIcon} size={16} aria-hidden="true" />,
   },
   {
     edge: 'center-x',
     label: 'Center horizontally',
-    icon: (
-      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-        <path d="M8 2v12" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-        <rect x="3.5" y="4" width="9" height="3" rx="0.8" fill="currentColor" />
-        <rect x="5" y="9" width="6" height="3" rx="0.8" fill="currentColor" />
-      </svg>
-    ),
+    icon: <HugeiconsIcon icon={AlignHorizontalCenterIcon} size={16} aria-hidden="true" />,
   },
   {
     edge: 'right',
     label: 'Align right',
-    icon: (
-      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-        <path d="M13.5 2.5v11" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-        <rect x="2.5" y="4" width="8.5" height="3" rx="0.8" fill="currentColor" />
-        <rect x="5.5" y="9" width="5.5" height="3" rx="0.8" fill="currentColor" />
-      </svg>
-    ),
+    icon: <HugeiconsIcon icon={AlignRightIcon} size={16} aria-hidden="true" />,
   },
   {
     edge: 'top',
     label: 'Align top',
-    icon: (
-      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-        <path d="M2.5 2.5h11" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-        <rect x="4" y="5" width="3" height="8.5" rx="0.8" fill="currentColor" />
-        <rect x="9" y="5" width="3" height="5.5" rx="0.8" fill="currentColor" />
-      </svg>
-    ),
+    icon: <HugeiconsIcon icon={AlignTopIcon} size={16} aria-hidden="true" />,
   },
   {
     edge: 'center-y',
     label: 'Center vertically',
-    icon: (
-      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-        <path d="M2 8h12" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-        <rect x="4" y="3.5" width="3" height="9" rx="0.8" fill="currentColor" />
-        <rect x="9" y="5" width="3" height="6" rx="0.8" fill="currentColor" />
-      </svg>
-    ),
+    icon: <HugeiconsIcon icon={AlignVerticalCenterIcon} size={16} aria-hidden="true" />,
   },
   {
     edge: 'bottom',
     label: 'Align bottom',
-    icon: (
-      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-        <path d="M2.5 13.5h11" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-        <rect x="4" y="2.5" width="3" height="8.5" rx="0.8" fill="currentColor" />
-        <rect x="9" y="5.5" width="3" height="5.5" rx="0.8" fill="currentColor" />
-      </svg>
-    ),
+    icon: <HugeiconsIcon icon={AlignBottomIcon} size={16} aria-hidden="true" />,
   },
 ]
 
@@ -326,11 +328,12 @@ export function Sidebar() {
             aria-controls="inspector-panel"
             onClick={() => setTab(id)}
           >
+            <HugeiconsIcon icon={TAB_ICONS[id]} size={16} aria-hidden="true" />
             {label}
           </button>
         ))}
       </div>
-      <div className="panel" id="inspector-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+      <div className="panel" data-tab={tab} id="inspector-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === 'frame' && <FramePanel />}
         {tab === 'background' && <BackgroundPanel />}
         {tab === 'text' && <TextPanel />}
@@ -413,6 +416,7 @@ function RecordScreenButton() {
   const ss = String(elapsed % 60).padStart(2, '0')
   return recording ? (
     <button className="danger" aria-live="polite" onClick={() => recording.stop()}>
+      <HugeiconsIcon icon={StopCircleIcon} size={16} aria-hidden="true" />
       Stop recording · {mm}:{ss}
     </button>
   ) : (
@@ -421,6 +425,7 @@ function RecordScreenButton() {
       title={supported ? 'Record a tab or window into a screen' : 'Screen recording is not supported in this browser'}
       onClick={start}
     >
+      <HugeiconsIcon icon={RecordIcon} size={16} aria-hidden="true" />
       Record screen
     </button>
   )
@@ -468,9 +473,7 @@ function ScreensGroup() {
         })}
         {!full && (
           <button className="screen-add" aria-label="Add screens" onClick={() => addRef.current?.click()}>
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-            </svg>
+            <HugeiconsIcon icon={Add01Icon} size={18} aria-hidden="true" />
           </button>
         )}
       </div>
@@ -491,18 +494,14 @@ function ScreensGroup() {
         </button>
         <div className="seg" role="group" aria-label="Reorder">
           <button aria-label="Move left" disabled={index <= 0} onClick={() => s.moveScreen(selectedId, -1)}>
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-              <path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <HugeiconsIcon icon={ArrowLeft01Icon} size={16} aria-hidden="true" />
           </button>
           <button
             aria-label="Move right"
             disabled={index < 0 || index >= s.screens.length - 1}
             onClick={() => s.moveScreen(selectedId, 1)}
           >
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-              <path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <HugeiconsIcon icon={ArrowRight01Icon} size={16} aria-hidden="true" />
           </button>
         </div>
         <button
@@ -510,6 +509,7 @@ function ScreensGroup() {
           disabled={!selected || (s.screens.length === 1 && !selectedMedia)}
           onClick={() => s.removeScreen(selectedId)}
         >
+          <HugeiconsIcon icon={Delete02Icon} size={16} aria-hidden="true" />
           Remove
         </button>
       </div>
@@ -784,7 +784,7 @@ function FramePanel() {
                     title={r.usage ? `${r.label} · ${r.usage}` : r.label}
                     onClick={() => s.set({ ratio: r.id })}
                   >
-                    <RatioPreview ratio={r.id} />
+                    <PlatformTile ratio={r.id} />
                     <span className="ratio-preset-meta">
                       <span className="ratio-preset-name">{r.label}</span>
                       {r.usage && <span className="ratio-preset-usage">{r.usage}</span>}
@@ -1103,15 +1103,7 @@ function BackgroundPanel() {
             }
             onClick={() => void matchScreenshot()}
           >
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-              <path
-                d="M8 1.5 9.5 6.5 14.5 8 9.5 9.5 8 14.5 6.5 9.5 1.5 8 6.5 6.5Z"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <HugeiconsIcon icon={MagicWand01Icon} size={16} aria-hidden="true" />
             {magicLoading ? 'Matching…' : activeMediaKind === 'video' ? 'Match video' : 'Match screenshot'}
           </button>
           {magicGradients.length > 0 && (
@@ -1519,65 +1511,21 @@ const CALLOUT_SHAPES: { value: CalloutShape; label: string }[] = [
 function OverlayIcon({ kind }: { kind: OverlayKind }) {
   switch (kind) {
     case 'redact':
-      return (
-        <svg className="overlay-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-          <rect x="2" y="3.5" width="12" height="9" rx="2" fill="none" stroke="currentColor" strokeWidth="1.4" />
-          <path d="M5 6.5h2v2H5zm4 0h2v2H9zm-2 2h2v2H7z" fill="currentColor" />
-        </svg>
-      )
+      return <HugeiconsIcon className="overlay-icon" icon={SquareLock02Icon} size={16} aria-hidden="true" />
     case 'arrow':
-      return (
-        <svg className="overlay-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-          <path
-            d="M2.5 11.5Q7 4.5 13 5.5m-3.2-2.3L13.2 5.6 10.6 8.6"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      )
+      return <HugeiconsIcon className="overlay-icon" icon={ArrowUpRight01Icon} size={16} aria-hidden="true" />
     case 'callout':
-      return (
-        <svg className="overlay-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-          <rect x="2.2" y="3.2" width="11.6" height="9.6" rx="2.2" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        </svg>
-      )
+      return <HugeiconsIcon className="overlay-icon" icon={Square01Icon} size={16} aria-hidden="true" />
     case 'step':
-      return (
-        <svg className="overlay-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-          <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.4" />
-          <path d="M7 6.2 8.4 5v6" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      )
+      return <HugeiconsIcon className="overlay-icon" icon={CircleIcon} size={16} aria-hidden="true" />
     case 'highlight':
-      return (
-        <svg className="overlay-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-          <rect x="2" y="5" width="12" height="6" rx="1.5" fill="currentColor" fillOpacity="0.32" stroke="currentColor" strokeWidth="1.3" />
-        </svg>
-      )
+      return <HugeiconsIcon className="overlay-icon" icon={HighlighterIcon} size={16} aria-hidden="true" />
     case 'logo':
-      return (
-        <svg className="overlay-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-          <rect x="2.5" y="2.5" width="11" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.3" />
-          <circle cx="6" cy="6" r="1.2" fill="currentColor" />
-          <path d="M3.5 12 7 8.5l2 2 1.8-1.8 2.2 3.3" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
-        </svg>
-      )
+      return <HugeiconsIcon className="overlay-icon" icon={Image01Icon} size={16} aria-hidden="true" />
     case 'button':
-      return (
-        <svg className="overlay-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-          <rect x="2" y="4.5" width="12" height="7" rx="3.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
-          <path d="M5.5 8h5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-        </svg>
-      )
+      return <HugeiconsIcon className="overlay-icon" icon={CursorPointer01Icon} size={16} aria-hidden="true" />
     default:
-      return (
-        <svg className="overlay-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-          <path d="M3.5 4h9M8 4v8.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
-      )
+      return <HugeiconsIcon className="overlay-icon" icon={TextFontIcon} size={16} aria-hidden="true" />
   }
 }
 
@@ -1990,7 +1938,8 @@ function LanguagesGroup() {
                 aria-label={`Remove ${code}`}
                 onClick={() => s.set({ locales: s.locales.filter((l) => l !== code) })}
               >
-                {code} ×
+                {code}
+                <HugeiconsIcon icon={Cancel01Icon} size={12} aria-hidden="true" />
               </button>
             ))}
           </div>
