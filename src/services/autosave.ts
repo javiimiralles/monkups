@@ -117,6 +117,15 @@ export function startAutosave(options: AutosaveOptions = {}): () => void {
     }, debounceMs)
   })
 
+  // A reload or tab close inside the debounce window would drop the last change; save it now instead.
+  const flushPending = () => {
+    if (timer === null) return
+    cancelPending()
+    void persist(generation)
+  }
+  const win = typeof window === 'undefined' ? null : window
+  win?.addEventListener('pagehide', flushPending)
+
   void storage
     .loadDraft()
     .then((draft) => {
@@ -137,5 +146,6 @@ export function startAutosave(options: AutosaveOptions = {}): () => void {
     disposed = true
     cancelPending()
     unsubscribe()
+    win?.removeEventListener('pagehide', flushPending)
   }
 }

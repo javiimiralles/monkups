@@ -153,6 +153,26 @@ describe('startAutosave', () => {
     )
   })
 
+  it('flushes a pending save when the page is hidden (reload or close)', async () => {
+    const win = new EventTarget()
+    vi.stubGlobal('window', win)
+    try {
+      stop = startAutosave({ storage, serialize })
+      await flushMicrotasks()
+
+      useEditor.getState().set({ radius: 32 })
+      win.dispatchEvent(new Event('pagehide'))
+      await flushMicrotasks()
+
+      expect(storage.saveDraft).toHaveBeenCalledTimes(1)
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS)
+      await flushMicrotasks()
+      expect(storage.saveDraft).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('ignores ephemeral UI state changes', async () => {
     stop = startAutosave({ storage, serialize })
     await flushMicrotasks()
