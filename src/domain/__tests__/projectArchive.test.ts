@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { newOverlay } from './overlays'
-import { DEFAULT_SETTINGS, newScreen, type ProjectRecord } from './project'
+import { newOverlay } from '../overlays'
+import { DEFAULT_SETTINGS, newScreen, type ProjectRecord } from '../project'
 import {
   ARCHIVE_FORMAT,
   ARCHIVE_VERSION,
   archiveFilename,
   parseProjectArchive,
   serializeProjectArchive,
-} from './projectArchive'
+} from '../projectArchive'
 
 async function bytesOf(blob: Blob | undefined): Promise<number[]> {
   expect(blob).toBeInstanceOf(Blob)

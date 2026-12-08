@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DISPLAY_RATIO, beforeCapture, beforeFrame, prepareFrame, withCapture } from './captureHooks'
+import { DISPLAY_RATIO, beforeCapture, beforeFrame, prepareFrame, withCapture } from '../captureHooks'
 
 describe('withCapture', () => {
   it('prepares every hook at the export ratio, waits for them, then restores the display ratio', async () => {

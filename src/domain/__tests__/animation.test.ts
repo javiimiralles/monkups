@@ -15,8 +15,8 @@ import {
   poseAt,
   poseCss,
   videoTrim,
-} from './animation'
-import { DEFAULT_SETTINGS, restoreSettings } from './project'
+} from '../animation'
+import { DEFAULT_SETTINGS, restoreSettings } from '../project'
 
 describe('poseAt', () => {
   it('starts and ends each zoom at its keyframes', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildZipBytes, crc32, createZip } from './zip'
+import { buildZipBytes, crc32, createZip } from '../zip'
 
 const utf8 = (text: string) => new TextEncoder().encode(text)
 const decodeUtf8 = (bytes: Uint8Array) => new TextDecoder().decode(bytes)

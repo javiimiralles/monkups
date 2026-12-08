@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CustomTemplateRecord } from '../domain/brandKit'
-import { newOverlay } from '../domain/overlays'
-import { DEFAULT_SETTINGS, TEMPLATES, newScreen, type ProjectRecord } from '../domain/project'
-import { useEditor } from '../state/editorStore'
+import type { CustomTemplateRecord } from '../../domain/brandKit'
+import { newOverlay } from '../../domain/overlays'
+import { DEFAULT_SETTINGS, TEMPLATES, newScreen, type ProjectRecord } from '../../domain/project'
+import { useEditor } from '../../state/editorStore'
 import {
   handleBridgeRequest,
   type BridgeDeps,
   type ExportImageResult,
   type ProjectSummary,
   type TemplateSummary,
-} from './bridge'
+} from '../bridge'
 
 function makeCustomTemplate(overrides: Partial<CustomTemplateRecord> = {}): CustomTemplateRecord {
   return {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { deviceAspect, getDevice } from './devices'
-import { FRAME_STYLES, rotationCss, stylePad } from './styles'
+import { deviceAspect, getDevice } from '../devices'
+import { FRAME_STYLES, rotationCss, stylePad } from '../styles'
 
 describe('FRAME_STYLES', () => {
   it('offers the Shots style set with Default first', () => {

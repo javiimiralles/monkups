@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { resolveSafeOutputPath } from './nodePaths'
-import { ApplyTemplateSchema, ExportImageSchema, LoadProjectSchema, SaveProjectSchema } from './schemas'
+import { resolveSafeOutputPath } from '../nodePaths'
+import { ApplyTemplateSchema, ExportImageSchema, LoadProjectSchema, SaveProjectSchema } from '../schemas'
 
 describe('MCP input schemas', () => {
   describe('ApplyTemplateSchema', () => {

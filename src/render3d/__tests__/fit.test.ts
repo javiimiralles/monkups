@@ -1,10 +1,10 @@
 import { Matrix4, PerspectiveCamera, Texture, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
-import { ANGLE_PRESETS, DEFAULT_LID_ANGLE } from './angles'
-import { applyFraming, framing, projectedAspect } from './fit'
-import { LAPTOP, laptopBounds } from './laptop'
-import { PHONE, phoneBounds } from './phone'
-import { fitScreen } from './shapes'
+import { ANGLE_PRESETS, DEFAULT_LID_ANGLE } from '../angles'
+import { applyFraming, framing, projectedAspect } from '../fit'
+import { LAPTOP, laptopBounds } from '../laptop'
+import { PHONE, phoneBounds } from '../phone'
+import { fitScreen } from '../shapes'
 
 describe('projectedAspect', () => {
   it('frames the front phone close to its real proportions', () => {

@@ -27,8 +27,9 @@ const WALL = 'linear-gradient(135deg, #c9ced3, #9aa1a8)'
 
 function Mini({ children, background = WALL, zoom }: { children: ReactNode; background?: string; zoom?: boolean }) {
   return (
-    <span className={`thumb${zoom ? ' thumb-zoom' : ''}`} aria-hidden="true">
-      <span className="thumb-scene" style={{ width: VW, height: VH, background }}>
+    // The backdrop sits on the tile, not the scaled scene, so it fills tiles of any width.
+    <span className={`thumb${zoom ? ' thumb-zoom' : ''}`} aria-hidden="true" style={{ background }}>
+      <span className="thumb-scene" style={{ width: VW, height: VH }}>
         {children}
       </span>
     </span>

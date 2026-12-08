@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { applyDesignPatch } from '../domain/designPatch'
-import { COALESCE_WINDOW_MS, MAX_HISTORY } from '../domain/history'
-import { newOverlay, type Overlay } from '../domain/overlays'
-import { DEFAULT_SETTINGS, pickSettings } from '../domain/project'
+import { applyDesignPatch } from '../../domain/designPatch'
+import { COALESCE_WINDOW_MS, MAX_HISTORY } from '../../domain/history'
+import { newOverlay, type Overlay } from '../../domain/overlays'
+import { DEFAULT_SETTINGS, pickSettings } from '../../domain/project'
 import {
   MAX_SCREENS,
   hasDesignContent,
@@ -13,7 +13,7 @@ import {
   trimmedVideoDurations,
   textLocale,
   useEditor,
-} from './editorStore'
+} from '../editorStore'
 
 const animated = { ...DEFAULT_SETTINGS.animation, preset: 'zoom-in' as const }
 

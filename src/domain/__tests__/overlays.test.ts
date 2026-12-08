@@ -16,8 +16,8 @@ import {
   redactBlurPx,
   redactPixelCellPx,
   strokeWidthPx,
-} from './overlays'
-import { DEFAULT_SETTINGS, TEMPLATES, applyTemplate, restoreSettings } from './project'
+} from '../overlays'
+import { DEFAULT_SETTINGS, TEMPLATES, applyTemplate, restoreSettings } from '../project'
 
 describe('newOverlay', () => {
   it('gives text, button and logo overlays usable defaults with a fresh id', () => {

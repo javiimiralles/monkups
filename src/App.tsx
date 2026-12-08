@@ -1,4 +1,5 @@
 import {
+  ArrowDown01Icon,
   Copy01Icon,
   DashboardSquare01Icon,
   Download04Icon,
@@ -291,35 +292,6 @@ export function App() {
               Preview
             </button>
           )}
-          <div className="seg" role="group" aria-label="Format">
-            {FORMATS.map((f) => {
-              const needsMotion = isVideoFormat(f.id) && !canVideoExport
-              return (
-                <button
-                  key={f.id}
-                  aria-pressed={exportFormat === f.id}
-                  disabled={needsMotion}
-                  title={needsMotion ? 'Add a video or pick an animation in Extras to export video' : undefined}
-                  onClick={() => set({ exportFormat: f.id })}
-                >
-                  {f.label}
-                </button>
-              )
-            })}
-          </div>
-          <div className="seg" role="group" aria-label="Scale">
-            {EXPORT_SCALES.map((n) => (
-              <button
-                key={n}
-                aria-pressed={!video && exportScale === n}
-                disabled={video}
-                title={`${width * n} × ${height * n}`}
-                onClick={() => set({ exportScale: n })}
-              >
-                {n}x
-              </button>
-            ))}
-          </div>
           <button
             // A panoramic set is several images; the clipboard holds one, so Copy waits for a single panel.
             disabled={locked || panels > 1}
@@ -333,10 +305,56 @@ export function App() {
             <HugeiconsIcon icon={Layers01Icon} size={16} aria-hidden="true" />
             Batch
           </button>
-          <button className="primary" disabled={locked} onClick={() => run('Export', exportCurrent)}>
+          {/* Format and scale live in this popover; it opens under the Export button and closes on Esc or outside click. */}
+          <button className="primary export-toggle" disabled={locked} popoverTarget="export-menu">
             <HugeiconsIcon icon={Download04Icon} size={16} aria-hidden="true" />
             Export
+            <HugeiconsIcon icon={ArrowDown01Icon} size={14} aria-hidden="true" />
           </button>
+          <div id="export-menu" className="export-menu" popover="auto" role="group" aria-label="Export options">
+            <span className="export-menu-label">Format</span>
+            <div className="seg" role="group" aria-label="Format">
+              {FORMATS.map((f) => {
+                const needsMotion = isVideoFormat(f.id) && !canVideoExport
+                return (
+                  <button
+                    key={f.id}
+                    aria-pressed={exportFormat === f.id}
+                    disabled={needsMotion}
+                    title={needsMotion ? 'Add a video or pick an animation in Extras to export video' : undefined}
+                    onClick={() => set({ exportFormat: f.id })}
+                  >
+                    {f.label}
+                  </button>
+                )
+              })}
+            </div>
+            <span className="export-menu-label">Scale</span>
+            <div className="seg" role="group" aria-label="Scale">
+              {EXPORT_SCALES.map((n) => (
+                <button
+                  key={n}
+                  aria-pressed={!video && exportScale === n}
+                  disabled={video}
+                  title={`${width * n} × ${height * n}`}
+                  onClick={() => set({ exportScale: n })}
+                >
+                  {n}x
+                </button>
+              ))}
+            </div>
+            <button
+              className="primary"
+              disabled={locked}
+              popoverTarget="export-menu"
+              popoverTargetAction="hide"
+              onClick={() => run('Export', exportCurrent)}
+            >
+              <HugeiconsIcon icon={Download04Icon} size={16} aria-hidden="true" />
+              Export {exportFormat.toUpperCase()}
+              {video ? '' : ` · ${exportScale}x`}
+            </button>
+          </div>
         </div>
       </header>
       <main className="wall">

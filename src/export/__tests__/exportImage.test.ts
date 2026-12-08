@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { RatioId } from '../domain/scene'
-import { useEditor } from '../state/editorStore'
+import type { RatioId } from '../../domain/scene'
+import { useEditor } from '../../state/editorStore'
 
 const domToBlobMock = vi.fn()
 
@@ -13,8 +13,8 @@ vi.mock('react-dom', () => ({
   flushSync: (fn: () => void) => fn(),
 }))
 
-import { captureFilter } from './captureHooks'
-import { exportBatchImages, exportImageSet, isImageSet, renderImageBase64 } from './exportImage'
+import { captureFilter } from '../captureHooks'
+import { exportBatchImages, exportImageSet, isImageSet, renderImageBase64 } from '../exportImage'
 
 describe('exportBatchImages', () => {
   const createdBlobs: { blob: Blob; filename: string }[] = []

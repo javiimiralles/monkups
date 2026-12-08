@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEVICES } from './devices'
+import { DEVICES } from '../devices'
 import {
   DEFAULT_SETTINGS,
   TEMPLATES,
@@ -10,7 +10,7 @@ import {
   sortProjects,
   type ProjectRecord,
   type Settings,
-} from './project'
+} from '../project'
 
 describe('pickSettings', () => {
   it('keeps only the persistable design settings', () => {

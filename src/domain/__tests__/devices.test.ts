@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ANGLE_PRESETS } from '../render3d/angles'
-import { projectedAspect } from '../render3d/fit'
+import { ANGLE_PRESETS } from '../../render3d/angles'
+import { projectedAspect } from '../../render3d/fit'
 import {
   DEVICES,
   DEVICE_GROUPS,
@@ -11,7 +11,7 @@ import {
   fitBox,
   getDevice,
   supportsOrientation,
-} from './devices'
+} from '../devices'
 
 describe('fitBox', () => {
   it('fills the width when the box is relatively taller', () => {

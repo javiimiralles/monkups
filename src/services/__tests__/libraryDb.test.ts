@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { BrandKitRecord, CustomTemplateRecord } from '../domain/brandKit'
-import { DEFAULT_SETTINGS } from '../domain/project'
+import type { BrandKitRecord, CustomTemplateRecord } from '../../domain/brandKit'
+import { DEFAULT_SETTINGS } from '../../domain/project'
 
 type RecordWithId = { id: string }
 
@@ -105,7 +105,7 @@ describe('libraryDb', () => {
     const { fakeIndexedDB, openedNames, databases } = createFakeIndexedDB()
     vi.stubGlobal('indexedDB', fakeIndexedDB)
 
-    const { saveCustomTemplate, listCustomTemplates, deleteCustomTemplate } = await import('./libraryDb')
+    const { saveCustomTemplate, listCustomTemplates, deleteCustomTemplate } = await import('../libraryDb')
 
     const older: CustomTemplateRecord = { id: 't1', name: 'Older', updatedAt: 100, settings: DEFAULT_SETTINGS }
     const newer: CustomTemplateRecord = { id: 't2', name: 'Newer', updatedAt: 300, settings: DEFAULT_SETTINGS }
@@ -125,7 +125,7 @@ describe('libraryDb', () => {
     const { fakeIndexedDB } = createFakeIndexedDB()
     vi.stubGlobal('indexedDB', fakeIndexedDB)
 
-    const { saveBrandKit, listBrandKits, deleteBrandKit } = await import('./libraryDb')
+    const { saveBrandKit, listBrandKits, deleteBrandKit } = await import('../libraryDb')
 
     const a: BrandKitRecord = {
       id: 'k1',

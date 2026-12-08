@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { keepInTrim, loopedVideoTime, seekVideoFrame, waitForVideoFrame } from './videoFrame'
+import { keepInTrim, loopedVideoTime, seekVideoFrame, waitForVideoFrame } from '../videoFrame'
 
 class FakeVideoElement extends EventTarget {
   readyState = 4

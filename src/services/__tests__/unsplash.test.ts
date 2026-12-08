@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { orientationForRatio, searchUrl, toPhotos } from './unsplash'
+import { orientationForRatio, searchUrl, toPhotos } from '../unsplash'
 
 describe('orientationForRatio', () => {
   it('maps wide ratios and social cards to landscape', () => {

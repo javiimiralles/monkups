@@ -10,7 +10,7 @@ import {
   deviceColors,
   presetAngles,
   screenFit,
-} from './angles'
+} from '../angles'
 
 const len = (v: readonly number[]) => Math.hypot(...v)
 

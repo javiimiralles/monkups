@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { newOverlay } from '../domain/overlays'
-import { DEFAULT_SETTINGS, pickSettings, type ProjectRecord } from '../domain/project'
-import { useEditor } from '../state/editorStore'
+import { newOverlay } from '../../domain/overlays'
+import { DEFAULT_SETTINGS, pickSettings, type ProjectRecord } from '../../domain/project'
+import { useEditor } from '../../state/editorStore'
 import {
   AUTOSAVE_DELAY_MS,
   DRAFT_RECORD_ID,
@@ -9,8 +9,8 @@ import {
   hasDraftContent,
   startAutosave,
   type DraftStorage,
-} from './autosave'
-import { DRAFT_KEY, type DraftRecord } from './draftDb'
+} from '../autosave'
+import { DRAFT_KEY, type DraftRecord } from '../draftDb'
 
 const baseState = () => ({
   ...DEFAULT_SETTINGS,

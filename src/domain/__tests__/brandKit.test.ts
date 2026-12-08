@@ -5,10 +5,10 @@ import {
   extractBrandKitDraft,
   type BrandKitRecord,
   type CustomTemplateRecord,
-} from './brandKit'
-import { FONTS, newOverlay, type ButtonOverlay, type LogoOverlay, type TextOverlay } from './overlays'
-import { DEFAULT_SETTINGS, newScreen, type Settings } from './project'
-import { GRADIENT_PRESETS } from './scene'
+} from '../brandKit'
+import { FONTS, newOverlay, type ButtonOverlay, type LogoOverlay, type TextOverlay } from '../overlays'
+import { DEFAULT_SETTINGS, newScreen, type Settings } from '../project'
+import { GRADIENT_PRESETS } from '../scene'
 
 describe('extractBrandKitDraft', () => {
   it('extracts primary and secondary colors from a gradient background', () => {

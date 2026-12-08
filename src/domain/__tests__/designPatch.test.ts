@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { DesignPatchSchema, applyDesignPatch, describeDesign } from './designPatch'
-import { newOverlay } from './overlays'
-import { DEFAULT_SETTINGS, newScreen, type Settings } from './project'
+import { DesignPatchSchema, applyDesignPatch, describeDesign } from '../designPatch'
+import { newOverlay } from '../overlays'
+import { DEFAULT_SETTINGS, newScreen, type Settings } from '../project'
 
 const logo = { ...newOverlay('logo', { src: 'blob:logo', size: { width: 10, height: 5 } }), id: 'logo' }
 const text = { ...newOverlay('text'), id: 'title', text: 'Old' }

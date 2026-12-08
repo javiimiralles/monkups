@@ -12,7 +12,7 @@ import {
   rgbToHsl,
   wrapHue,
   type MagicGradient,
-} from './magicBackground'
+} from '../magicBackground'
 
 const HEX_PATTERN = /^#[0-9a-f]{6}$/
 

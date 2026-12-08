@@ -10,9 +10,9 @@ import {
   redoHistory,
   settingsBlobUrls,
   undoHistory,
-} from './history'
-import { newOverlay } from './overlays'
-import { DEFAULT_SETTINGS, type Settings } from './project'
+} from '../history'
+import { newOverlay } from '../overlays'
+import { DEFAULT_SETTINGS, type Settings } from '../project'
 
 const withRadius = (radius: number): Settings => ({ ...DEFAULT_SETTINGS, radius })
 

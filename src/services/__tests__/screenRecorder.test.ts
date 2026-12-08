@@ -5,7 +5,7 @@ import {
   startScreenRecording,
   withWebmDuration,
   type RecorderEnv,
-} from './screenRecorder'
+} from '../screenRecorder'
 
 class FakeTrack extends EventTarget {
   stopped = false

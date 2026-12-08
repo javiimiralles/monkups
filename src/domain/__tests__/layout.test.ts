@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { fitBox } from './devices'
-import { LAYOUT_PRESETS, PADDING, layoutScreens, placeScreen, type Rect } from './layout'
+import { fitBox } from '../devices'
+import { LAYOUT_PRESETS, PADDING, layoutScreens, placeScreen, type Rect } from '../layout'
 
 const stage = { width: 1920, height: 1080 }
 const pad = PADDING * stage.width

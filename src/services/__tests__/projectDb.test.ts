@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_SETTINGS, type ProjectRecord } from '../domain/project'
+import { DEFAULT_SETTINGS, type ProjectRecord } from '../../domain/project'
 
 type StoreMap = Map<string, ProjectRecord>
 
@@ -90,7 +90,7 @@ describe('projectDb', () => {
     vi.useFakeTimers()
     vi.setSystemTime(2_000)
     const { opened, stores } = installFakeIndexedDb()
-    const db = await import('./projectDb')
+    const db = await import('../projectDb')
 
     const original: ProjectRecord = {
       id: 'proj-1',

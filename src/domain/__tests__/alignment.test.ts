@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { alignRectDelta, computeScreenRects, computeSnap, type AlignEdge } from './alignment'
-import type { Rect } from './layout'
-import { newScreen } from './project'
+import { alignRectDelta, computeScreenRects, computeSnap, type AlignEdge } from '../alignment'
+import type { Rect } from '../layout'
+import { newScreen } from '../project'
 
 const stage = { width: 1200, height: 900 }
 

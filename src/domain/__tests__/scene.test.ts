@@ -18,7 +18,7 @@ import {
   ratioDisplayLabel,
   sceneLayer,
   shadowCss,
-} from './scene'
+} from '../scene'
 
 describe('frameSize', () => {
   it('keeps the Shots default of 1920×1440 for 4:3', () => {
