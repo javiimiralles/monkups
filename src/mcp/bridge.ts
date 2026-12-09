@@ -1,6 +1,7 @@
 /**
  * Answers the MCP tools of the dev server (src/mcp/vitePlugin.ts) from this tab, over Vite's HMR socket.
- * Dev only: `import.meta.hot` is undefined in production builds, so nothing here runs there.
+ * The HMR listener is dev only (`import.meta.hot` is undefined in builds); the in-app design chat
+ * (src/services/designChat.ts) also calls handleBridgeRequest, in dev and production.
  */
 import { applyCustomTemplate, type CustomTemplateRecord } from '../domain/brandKit'
 import { DesignPatchSchema, applyDesignPatch, describeDesign } from '../domain/designPatch'

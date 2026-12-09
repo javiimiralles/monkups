@@ -1,5 +1,32 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import { monkupsMcp } from './src/mcp/vitePlugin.ts'
 
-export default defineConfig({ plugins: [react(), monkupsMcp()] })
+/**
+ * The design chat keeps the user's Anthropic key in the page, so builds lock down where scripts run and where
+ * data may go: an injected script cannot run, and cannot send the key anywhere but these hosts.
+ * Build only: the dev server needs inline scripts (React refresh) and its HMR websocket.
+ */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://images.unsplash.com https://plus.unsplash.com",
+  "media-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self' data: blob: https://api.anthropic.com https://openrouter.ai https://api.unsplash.com https://images.unsplash.com https://plus.unsplash.com",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ')
+
+const contentSecurityPolicy = (): Plugin => ({
+  name: 'monkups-csp',
+  apply: 'build',
+  transformIndexHtml: () => [
+    { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP }, injectTo: 'head-prepend' },
+  ],
+})
+
+export default defineConfig({ plugins: [react(), monkupsMcp(), contentSecurityPolicy()] })
