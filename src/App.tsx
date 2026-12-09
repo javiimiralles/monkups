@@ -1,5 +1,6 @@
 import {
   ArrowDown01Icon,
+  BubbleChatIcon,
   Copy01Icon,
   DashboardSquare01Icon,
   Download04Icon,
@@ -14,6 +15,7 @@ import {
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useEffect, useRef, useState } from 'react'
 import { BatchExportModal } from './components/BatchExportModal'
+import { ChatPanel } from './components/ChatPanel'
 import { Library, confirmDiscard, type LibraryTab } from './components/Library'
 import { Sidebar } from './components/Sidebar'
 import { Stage } from './components/Stage'
@@ -261,6 +263,10 @@ export function App() {
             <HugeiconsIcon icon={Folder01Icon} size={18} aria-hidden="true" />
             Projects
           </button>
+          <button className="ghost chat-toggle" popoverTarget="chat-panel">
+            <HugeiconsIcon icon={BubbleChatIcon} size={18} aria-hidden="true" />
+            Chat
+          </button>
           <span className="topnav-sep" aria-hidden="true" />
           <div className="history-actions" role="group" aria-label="History">
             <button
@@ -372,6 +378,7 @@ export function App() {
         </p>
       </main>
       <Sidebar />
+      <ChatPanel />
       {library && <Library tab={library} stageRef={stageRef} onClose={() => setLibrary(null)} />}
       {batchOpen && (
         <BatchExportModal
