@@ -14,7 +14,7 @@ const CSP = [
   "img-src 'self' data: blob: https://images.unsplash.com https://plus.unsplash.com",
   "media-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self' data: blob: https://api.anthropic.com https://openrouter.ai https://api.unsplash.com https://images.unsplash.com https://plus.unsplash.com",
+  "connect-src 'self' data: blob: https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://opencode.ai https://openrouter.ai https://api.unsplash.com https://images.unsplash.com https://plus.unsplash.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'none'",

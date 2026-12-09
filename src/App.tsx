@@ -23,6 +23,7 @@ import { effectiveDuration } from './domain/animation'
 import { canvasSize, frameSize, ratioDisplayLabel } from './domain/scene'
 import { EXPORT_SCALES, copyImage, downloadImage, exportImageSet, isImageSet } from './export/exportImage'
 import { startAutosave } from './services/autosave'
+import { readChatOpen, storeChatOpen } from './services/chatProviders'
 import {
   MAX_SCREENS,
   hasVideoMedia,
@@ -79,7 +80,13 @@ export function App() {
   const video = isVideoFormat(exportFormat)
   const [library, setLibrary] = useState<LibraryTab | null>(null)
   const [batchOpen, setBatchOpen] = useState(false)
+  const [chatOpen, setChatOpen] = useState(readChatOpen)
   const [dragging, setDragging] = useState(false)
+
+  const setChat = (next: boolean) => {
+    setChatOpen(next)
+    storeChatOpen(next)
+  }
   const stageRef = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState('')
   // While text is edited in place, its caret and focus must never reach an export.
@@ -228,7 +235,7 @@ export function App() {
 
   return (
     <div
-      className={`app${dragging ? ' dragging' : ''}`}
+      className={`app${dragging ? ' dragging' : ''}${chatOpen ? ' chat-open' : ''}`}
       onDragOver={(e) => {
         e.preventDefault()
         setDragging(true)
@@ -263,7 +270,14 @@ export function App() {
             <HugeiconsIcon icon={Folder01Icon} size={18} aria-hidden="true" />
             Projects
           </button>
-          <button className="ghost chat-toggle" popoverTarget="chat-panel">
+          <button
+            type="button"
+            className="ghost chat-toggle"
+            aria-expanded={chatOpen}
+            aria-pressed={chatOpen}
+            aria-controls="chat-panel"
+            onClick={() => setChat(!chatOpen)}
+          >
             <HugeiconsIcon icon={BubbleChatIcon} size={18} aria-hidden="true" />
             Chat
           </button>
@@ -367,6 +381,7 @@ export function App() {
           </div>
         </div>
       </header>
+      <ChatPanel open={chatOpen} onCollapse={() => setChat(false)} />
       <main className="wall">
         <Stage ref={stageRef} />
         <p className="wall-label" aria-live="polite">
@@ -378,7 +393,6 @@ export function App() {
         </p>
       </main>
       <Sidebar />
-      <ChatPanel />
       {library && <Library tab={library} stageRef={stageRef} onClose={() => setLibrary(null)} />}
       {batchOpen && (
         <BatchExportModal

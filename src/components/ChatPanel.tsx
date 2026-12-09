@@ -1,199 +1,395 @@
-import type Anthropic from '@anthropic-ai/sdk'
-import { useRef, useState, type FormEvent } from 'react'
-import type { OpenRouterMessage } from '../services/designChat'
+import {
+  AiSparklesIcon,
+  ArrowUp02Icon,
+  Cancel01Icon,
+  Delete02Icon,
+  Key01Icon,
+  SidebarLeftIcon,
+} from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import {
+  CHAT_PROVIDERS,
+  PROVIDER_BY_ID,
+  forgetProviderKey,
+  isProviderKeyRemembered,
+  readActiveProvider,
+  readProviderKey,
+  readProviderModel,
+  storeActiveProvider,
+  storeProviderKey,
+  storeProviderModel,
+  type ChatProvider,
+} from '../services/chatProviders'
 
-const KEY_STORAGE = 'monkups:anthropic-key'
-const MODEL_STORAGE = 'monkups:openrouter-model'
-// Mirrors OPENROUTER_DEFAULT_MODEL; duplicated so the chat module still loads only on first send.
-const DEFAULT_MODEL = 'anthropic/claude-opus-5.5'
+type Line = { id: number; role: 'user' | 'assistant' | 'error'; text: string; authError?: boolean }
 
-const readModel = () => {
-  try {
-    return localStorage.getItem(MODEL_STORAGE) ?? DEFAULT_MODEL
-  } catch {
-    return DEFAULT_MODEL
-  }
+type ChatPanelProps = {
+  open: boolean
+  onCollapse: () => void
 }
 
-// Browser storage can throw (private mode, blocked site data); the chat then just asks for the key again.
-const readKey = () => {
-  try {
-    return sessionStorage.getItem(KEY_STORAGE) ?? localStorage.getItem(KEY_STORAGE) ?? ''
-  } catch {
-    return ''
-  }
-}
-const storeKey = (key: string, remember: boolean) => {
-  try {
-    ;(remember ? localStorage : sessionStorage).setItem(KEY_STORAGE, key)
-  } catch {
-    /* kept in memory only */
-  }
-}
-const forgetKey = () => {
-  try {
-    sessionStorage.removeItem(KEY_STORAGE)
-    localStorage.removeItem(KEY_STORAGE)
-  } catch {
-    /* nothing stored */
-  }
-}
+const SUGGESTIONS = [
+  'Switch to a dark indigo gradient background',
+  'Make it a 1:1 square for social',
+  'Tilt the device slightly in 3D',
+  'Add a clean headline at the top',
+] as const
 
-type Line = { role: 'user' | 'assistant' | 'error'; text: string }
-
-/** Design chat in a popover, opened from the topbar "Chat" button. Uses the user's own Anthropic or OpenRouter key. */
-export function ChatPanel() {
-  const [apiKey, setApiKey] = useState(readKey)
+/** Collapsible left-hand AI design chat panel. Supports Anthropic, OpenAI, Gemini, OpenCode, and OpenRouter keys. */
+export function ChatPanel({ open, onCollapse }: ChatPanelProps) {
+  const [provider, setProvider] = useState<ChatProvider>(readActiveProvider)
+  const [keys, setKeys] = useState<Record<ChatProvider, string>>(() => ({
+    anthropic: readProviderKey('anthropic'),
+    openai: readProviderKey('openai'),
+    gemini: readProviderKey('gemini'),
+    opencode: readProviderKey('opencode'),
+    openrouter: readProviderKey('openrouter'),
+  }))
+  const [models, setModels] = useState<Record<ChatProvider, string>>(() => ({
+    anthropic: readProviderModel('anthropic'),
+    openai: readProviderModel('openai'),
+    gemini: readProviderModel('gemini'),
+    opencode: readProviderModel('opencode'),
+    openrouter: readProviderModel('openrouter'),
+  }))
+  const [settingsOpen, setSettingsOpen] = useState(() => !readProviderKey(readActiveProvider()))
+  const [draftKey, setDraftKey] = useState(() => readProviderKey(readActiveProvider()))
+  const [draftModel, setDraftModel] = useState(() => readProviderModel(readActiveProvider()))
+  const [remember, setRemember] = useState(() => isProviderKeyRemembered(readActiveProvider()))
+  const [draftMessage, setDraftMessage] = useState('')
   const [lines, setLines] = useState<Line[]>([])
   const [busy, setBusy] = useState(false)
-  const [model, setModel] = useState(readModel)
-  // Anthropic or OpenRouter message format, depending on the key; cleared whenever the key changes.
+
+  // Provider-specific message history; cleared when switching providers, resetting keys, or starting a new chat.
   const history = useRef<unknown[]>([])
   const sending = useRef(false)
-  const openRouter = apiKey.startsWith('sk-or-')
+  const nextLineId = useRef(1)
+  const logRef = useRef<HTMLOListElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
 
-  const saveKey = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const form = new FormData(e.currentTarget)
-    const key = String(form.get('key') ?? '').trim()
-    if (!key) return
-    storeKey(key, form.get('remember') === 'on')
-    setApiKey(key)
-  }
+  const inputId = useId()
+  const keyInputId = useId()
+  const modelInputId = useId()
 
-  const resetKey = () => {
-    forgetKey()
-    setApiKey('')
+  const activeInfo = PROVIDER_BY_ID[provider]
+  const activeKey = keys[provider]
+  const activeModel = models[provider] || activeInfo.defaultModel
+  const showSettings = settingsOpen || !activeKey
+
+  useEffect(() => {
+    if (!open || showSettings) return
+    const el = logRef.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [lines, busy, open, showSettings])
+
+  if (!open) return null
+
+  const selectProvider = (next: ChatProvider) => {
+    if (next === provider) return
+    setProvider(next)
+    storeActiveProvider(next)
+    setDraftKey(keys[next])
+    setDraftModel(models[next])
+    setRemember(isProviderKeyRemembered(next))
     history.current = []
     setLines([])
+    if (!keys[next]) setSettingsOpen(true)
   }
 
-  const changeModel = (value: string) => {
-    setModel(value)
-    try {
-      localStorage.setItem(MODEL_STORAGE, value)
-    } catch {
-      /* kept for this session only */
-    }
+  const openSettings = () => {
+    setDraftKey(keys[provider])
+    setDraftModel(models[provider])
+    setRemember(isProviderKeyRemembered(provider))
+    setSettingsOpen(true)
   }
 
-  const send = async (e: FormEvent<HTMLFormElement>) => {
+  const saveSettings = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    const input = e.currentTarget.elements.namedItem('message') as HTMLTextAreaElement
-    const text = input.value.trim()
+    const trimmedKey = draftKey.trim()
+    if (!trimmedKey) return
+    const trimmedModel = draftModel.trim() || activeInfo.defaultModel
+    storeProviderKey(provider, trimmedKey, remember)
+    storeProviderModel(provider, trimmedModel)
+    const keyChanged = trimmedKey !== keys[provider]
+    setKeys((prev) => ({ ...prev, [provider]: trimmedKey }))
+    setModels((prev) => ({ ...prev, [provider]: trimmedModel }))
+    if (keyChanged) {
+      history.current = []
+      setLines([])
+    }
+    setSettingsOpen(false)
+    requestAnimationFrame(() => textareaRef.current?.focus())
+  }
+
+  const removeActiveKey = () => {
+    forgetProviderKey(provider)
+    setKeys((prev) => ({ ...prev, [provider]: '' }))
+    setDraftKey('')
+    history.current = []
+    setLines([])
+    setSettingsOpen(true)
+  }
+
+  const clearChat = () => {
+    if (busy) return
+    history.current = []
+    setLines([])
+    textareaRef.current?.focus()
+  }
+
+  const sendMessage = async (rawText: string) => {
+    const text = rawText.trim()
     // A ref, not `busy`: two fast Enters both run before React re-renders.
-    if (!text || sending.current) return
+    if (!text || sending.current || !activeKey) return
     sending.current = true
-    input.value = ''
-    setLines((l) => [...l, { role: 'user', text }])
+    setDraftMessage('')
+    setLines((prev) => [...prev, { id: nextLineId.current++, role: 'user', text }])
     setBusy(true)
     // A failed request may leave a dangling user turn; roll back so the next message starts clean.
     const mark = history.current.length
     try {
       const chat = await import('../services/designChat')
-      const reply = openRouter
-        ? await chat.sendOpenRouterMessage(
-            apiKey,
-            model.trim() || chat.OPENROUTER_DEFAULT_MODEL,
-            history.current as OpenRouterMessage[],
-            text,
-          )
-        : await chat.sendChatMessage(
-            chat.createChatClient(apiKey),
-            history.current as Anthropic.Beta.BetaMessageParam[],
-            text,
-          )
-      setLines((l) => [...l, { role: 'assistant', text: reply }])
+      const reply = await chat.sendProviderMessage(provider, activeKey, activeModel, history.current, text)
+      setLines((prev) => [...prev, { id: nextLineId.current++, role: 'assistant', text: reply }])
     } catch (err) {
       history.current.length = mark
-      const { default: Anthropic } = await import('@anthropic-ai/sdk')
-      const message =
-        err instanceof Anthropic.AuthenticationError
-          ? 'Invalid API key. Use "Change key" to enter another one.'
-          : err instanceof Anthropic.RateLimitError
-            ? 'Rate limited by the provider. Wait a moment and try again.'
-            : (err as Error).message
-      setLines((l) => [...l, { role: 'error', text: message }])
+      const message = (err as Error).message || 'Something went wrong.'
+      setLines((prev) => [
+        ...prev,
+        { id: nextLineId.current++, role: 'error', text: message, authError: /invalid api key/i.test(message) },
+      ])
     } finally {
       sending.current = false
       setBusy(false)
     }
   }
 
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    void sendMessage(draftMessage)
+  }
+
   return (
-    <div id="chat-panel" className="chat-panel" popover="manual" role="region" aria-label="Design chat">
+    <aside id="chat-panel" className="chat-sidebar" aria-label="Design chat">
       <header className="chat-head">
-        <strong>Design chat</strong>
-        {apiKey && (
-          <button className="ghost" onClick={resetKey}>
-            Change key
+        <div className="chat-title-group">
+          <span className="chat-mark" aria-hidden="true">
+            <HugeiconsIcon icon={AiSparklesIcon} size={16} />
+          </span>
+          <h2>Design chat</h2>
+        </div>
+        <div className="chat-head-actions">
+          {lines.length > 0 && !showSettings && (
+            <button
+              type="button"
+              className="icon ghost"
+              aria-label="New conversation"
+              title="New conversation"
+              disabled={busy}
+              onClick={clearChat}
+            >
+              <HugeiconsIcon icon={Delete02Icon} size={16} aria-hidden="true" />
+            </button>
+          )}
+          <button
+            type="button"
+            className="icon ghost"
+            aria-label={showSettings ? 'Close API settings' : 'API keys and model'}
+            aria-pressed={showSettings}
+            title="API keys & model"
+            disabled={!activeKey && showSettings}
+            onClick={() => (showSettings ? setSettingsOpen(false) : openSettings())}
+          >
+            <HugeiconsIcon icon={showSettings && activeKey ? Cancel01Icon : Key01Icon} size={16} aria-hidden="true" />
           </button>
-        )}
-        <button className="ghost" popoverTarget="chat-panel" popoverTargetAction="hide" aria-label="Close chat">
-          ✕
-        </button>
+          <button
+            type="button"
+            className="icon ghost"
+            aria-label="Collapse chat panel"
+            title="Collapse chat"
+            onClick={onCollapse}
+          >
+            <HugeiconsIcon icon={SidebarLeftIcon} size={16} aria-hidden="true" />
+          </button>
+        </div>
       </header>
 
-      {!apiKey ? (
-        <form className="chat-key" onSubmit={saveKey}>
-          <label>
-            Anthropic or OpenRouter API key
-            <input name="key" type="password" autoComplete="off" placeholder="sk-ant-… or sk-or-…" required />
-          </label>
+      {showSettings ? (
+        <form className="chat-settings" onSubmit={saveSettings}>
+          <div className="chat-field">
+            <span className="chat-field-label">Provider</span>
+            <div className="chat-providers" role="group" aria-label="AI provider">
+              {CHAT_PROVIDERS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="chat-provider-pill"
+                  aria-pressed={provider === item.id}
+                  onClick={() => selectProvider(item.id)}
+                >
+                  {item.label}
+                  {keys[item.id] && <span className="chat-key-dot" aria-label="Key saved" />}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="chat-field">
+            <label className="chat-field-label" htmlFor={keyInputId}>
+              {activeInfo.label} API key
+            </label>
+            <input
+              id={keyInputId}
+              name="key"
+              type="password"
+              autoComplete="off"
+              value={draftKey}
+              onChange={(e) => setDraftKey(e.target.value)}
+              placeholder={activeInfo.keyPlaceholder}
+              required
+            />
+          </div>
+
+          <div className="chat-field">
+            <label className="chat-field-label" htmlFor={modelInputId}>
+              Model
+            </label>
+            <input
+              id={modelInputId}
+              name="model"
+              type="text"
+              spellCheck={false}
+              value={draftModel}
+              onChange={(e) => setDraftModel(e.target.value)}
+              placeholder={activeInfo.defaultModel}
+            />
+          </div>
+
           <label className="chat-remember">
-            <input name="remember" type="checkbox" /> Remember on this device
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+            <span>Remember key on this device</span>
           </label>
+
           <p className="chat-note">
-            Your key is sent only to api.anthropic.com or openrouter.ai, never to us. Without "Remember" it is
-            forgotten when you close the tab. Tip: set a spend limit on the key.
+            Sent directly to {activeInfo.host} from your browser, never to our servers. Without &ldquo;Remember&rdquo;,
+            the key clears when you close the tab.
           </p>
-          <button className="primary" type="submit">
-            Save key
-          </button>
+
+          <div className="chat-settings-actions">
+            <button className="primary" type="submit" disabled={!draftKey.trim()}>
+              {activeKey ? 'Save changes' : 'Save & start chatting'}
+            </button>
+            {activeKey && (
+              <button type="button" className="ghost danger" onClick={removeActiveKey}>
+                Remove key
+              </button>
+            )}
+          </div>
         </form>
       ) : (
         <>
-          {openRouter && (
-            <label className="chat-model">
-              Model
-              <input
-                value={model}
-                onChange={(e) => changeModel(e.target.value)}
-                placeholder={DEFAULT_MODEL}
-                spellCheck={false}
-                title="Any OpenRouter model id that supports tool calling"
-              />
+          <div className="chat-body">
+            {lines.length === 0 ? (
+              <div className="chat-empty">
+                <div className="chat-empty-badge" aria-hidden="true">
+                  <HugeiconsIcon icon={AiSparklesIcon} size={22} />
+                </div>
+                <h3>What should we tweak?</h3>
+                <p>Describe any change to the background, frame, 3D angle, or text.</p>
+                <div className="chat-suggestions" aria-label="Suggested prompts">
+                  {SUGGESTIONS.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      className="chat-suggestion"
+                      disabled={busy}
+                      onClick={() => void sendMessage(prompt)}
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <ol ref={logRef} className="chat-log" aria-live="polite">
+                {lines.map((line) => (
+                  <li key={line.id} className={`chat-msg ${line.role}`}>
+                    {line.role === 'assistant' && (
+                      <span className="chat-avatar" aria-hidden="true">
+                        <HugeiconsIcon icon={AiSparklesIcon} size={13} />
+                      </span>
+                    )}
+                    {/* Model output is rendered as plain text only, never as HTML. */}
+                    <div className="chat-bubble">
+                      {line.text}
+                      {line.authError && (
+                        <button type="button" className="link chat-inline-action" onClick={openSettings}>
+                          Update API key
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+                {busy && (
+                  <li className="chat-msg assistant">
+                    <span className="chat-avatar" aria-hidden="true">
+                      <HugeiconsIcon icon={AiSparklesIcon} size={13} />
+                    </span>
+                    <div className="chat-thinking" aria-label="Thinking">
+                      <span />
+                      <span />
+                      <span />
+                    </div>
+                  </li>
+                )}
+              </ol>
+            )}
+          </div>
+
+          <form className="chat-composer" onSubmit={onSubmit}>
+            <label htmlFor={inputId} className="sr-only">
+              Message
             </label>
-          )}
-          <ol className="chat-log" aria-live="polite">
-            {lines.length === 0 && <li className="chat-note">Describe a change, e.g. "make the background dark blue".</li>}
-            {lines.map((line, i) => (
-              // Model output is rendered as plain text only, never as HTML.
-              <li key={i} className={`chat-line ${line.role}`}>
-                {line.text}
-              </li>
-            ))}
-            {busy && <li className="chat-note">Thinking…</li>}
-          </ol>
-          <form className="chat-input" onSubmit={send}>
             <textarea
+              ref={textareaRef}
+              id={inputId}
               name="message"
-              rows={2}
-              placeholder="Ask for a change…"
-              aria-label="Message"
+              rows={1}
+              value={draftMessage}
+              onChange={(e) => setDraftMessage(e.target.value)}
+              placeholder="Ask to edit your mockup…"
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault()
+                  // IME-safe enter-to-submit: never send while confirming composition (including Safari keyCode 229).
+                  if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
                   e.currentTarget.form?.requestSubmit()
                 }
               }}
             />
-            <button className="primary" type="submit" disabled={busy}>
-              Send
-            </button>
+            <div className="chat-composer-bar">
+              <button
+                type="button"
+                className="chat-model-chip"
+                title="Switch provider or model"
+                onClick={openSettings}
+              >
+                <span className="chat-model-provider">{activeInfo.label}</span>
+                <span className="chat-model-name">{activeModel}</span>
+              </button>
+              <button
+                className="primary chat-send"
+                type="submit"
+                aria-label="Send message"
+                disabled={busy || !draftMessage.trim()}
+              >
+                <HugeiconsIcon icon={ArrowUp02Icon} size={16} aria-hidden="true" />
+              </button>
+            </div>
           </form>
         </>
       )}
-    </div>
+    </aside>
   )
 }

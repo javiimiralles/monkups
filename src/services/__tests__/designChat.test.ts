@@ -2,8 +2,12 @@ import type Anthropic from '@anthropic-ai/sdk'
 import { describe, expect, it, vi } from 'vitest'
 import {
   sendChatMessage,
+  sendGeminiMessage,
+  sendOpenAIMessage,
+  sendOpenCodeMessage,
   sendOpenRouterMessage,
   type ChatClient,
+  type GeminiMessage,
   type OpenRouterMessage,
 } from '../designChat'
 
@@ -161,5 +165,117 @@ describe('sendOpenRouterMessage', () => {
     await expect(
       sendOpenRouterMessage('k', 'm', [], 'x', vi.fn(), design, fakeFetch(reply({} as Choice, 401))),
     ).rejects.toThrow('Invalid API key')
+  })
+})
+
+describe('sendOpenAIMessage & sendOpenCodeMessage', () => {
+  const okReply = (content: string) =>
+    new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { role: 'assistant', content } }] }), {
+      status: 200,
+    })
+
+  it('sends OpenAI requests to api.openai.com with Bearer auth', async () => {
+    const f = vi.fn(async () => okReply('Done.')) as unknown as typeof fetch
+    const history: OpenRouterMessage[] = []
+    expect(await sendOpenAIMessage('sk-openai', 'gpt-5', history, 'make dark', vi.fn(), design, f)).toBe('Done.')
+    const [url, init] = vi.mocked(f).mock.calls[0]
+    expect(url).toBe('https://api.openai.com/v1/chat/completions')
+    expect((init as RequestInit).headers).toMatchObject({ Authorization: 'Bearer sk-openai' })
+  })
+
+  it('sends OpenCode requests to opencode.ai/zen/v1/chat/completions with Bearer auth', async () => {
+    const f = vi.fn(async () => okReply('Updated.')) as unknown as typeof fetch
+    const history: OpenRouterMessage[] = []
+    expect(await sendOpenCodeMessage('sk-oc', 'gpt-5', history, 'square', vi.fn(), design, f)).toBe('Updated.')
+    const [url, init] = vi.mocked(f).mock.calls[0]
+    expect(url).toBe('https://opencode.ai/zen/v1/chat/completions')
+    expect((init as RequestInit).headers).toMatchObject({ Authorization: 'Bearer sk-oc' })
+  })
+})
+
+describe('sendGeminiMessage', () => {
+  const geminiReply = (
+    parts: Record<string, unknown>[],
+    finishReason = 'STOP',
+    status = 200,
+    errorMessage?: string,
+  ) =>
+    new Response(
+      JSON.stringify(
+        status === 200
+          ? { candidates: [{ finishReason, content: { role: 'model', parts } }] }
+          : { error: { message: errorMessage ?? 'Bad request' } },
+      ),
+      { status },
+    )
+  const fakeFetch = (...responses: Response[]) => vi.fn(async () => responses.shift()!) as unknown as typeof fetch
+
+  it('sends the key via x-goog-api-key, passes parametersJsonSchema, and returns the reply', async () => {
+    const f = fakeFetch(geminiReply([{ text: 'Hello from Gemini' }]))
+    const history: GeminiMessage[] = []
+
+    expect(await sendGeminiMessage('AIza-test', 'gemini-2.5-flash', history, 'hi', vi.fn(), design, f)).toBe(
+      'Hello from Gemini',
+    )
+    const [url, init] = vi.mocked(f).mock.calls[0]
+    expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent')
+    expect((init as RequestInit).headers).toMatchObject({ 'x-goog-api-key': 'AIza-test' })
+    const body = JSON.parse((init as RequestInit).body as string) as Record<string, unknown>
+    expect(body.tools).toMatchObject([
+      { functionDeclarations: [{ name: 'apply_design', parametersJsonSchema: expect.any(Object) }] },
+    ])
+    expect(history.map((m) => m.role)).toEqual(['user', 'model'])
+  })
+
+  it('applies a valid functionCall and loops until Gemini answers', async () => {
+    const f = fakeFetch(
+      geminiReply([{ functionCall: { name: 'apply_design', args: { ratio: '1:1' } } }]),
+      geminiReply([{ text: 'Made it square.' }]),
+    )
+    const apply = vi.fn(async () => ({ ratio: '1:1' }))
+    const history: GeminiMessage[] = []
+
+    expect(await sendGeminiMessage('AIza-test', 'gemini-2.5-flash', history, 'square', apply, design, f)).toBe(
+      'Made it square.',
+    )
+    expect(apply).toHaveBeenCalledWith({ ratio: '1:1' })
+    expect(history[2]).toEqual({
+      role: 'user',
+      parts: [{ functionResponse: { name: 'apply_design', response: { result: { ratio: '1:1' } } } }],
+    })
+  })
+
+  it('rejects invalid functionCall args without applying them', async () => {
+    const f = fakeFetch(
+      geminiReply([{ functionCall: { name: 'apply_design', args: { ratio: 'nope' } } }]),
+      geminiReply([{ text: 'Sorry.' }]),
+    )
+    const apply = vi.fn()
+    const history: GeminiMessage[] = []
+
+    await sendGeminiMessage('AIza-test', 'gemini-2.5-flash', history, 'x', apply, design, f)
+    expect(apply).not.toHaveBeenCalled()
+    expect(history[2].parts[0]).toMatchObject({
+      functionResponse: { name: 'apply_design', response: { error: expect.any(String) } },
+    })
+  })
+
+  it('never applies a functionCall cut off by MAX_TOKENS', async () => {
+    const f = fakeFetch(
+      geminiReply([{ functionCall: { name: 'apply_design', args: { ratio: '1:1' } } }], 'MAX_TOKENS'),
+    )
+    const apply = vi.fn()
+    const history: GeminiMessage[] = []
+
+    await sendGeminiMessage('AIza-test', 'gemini-2.5-flash', history, 'x', apply, design, f)
+    expect(apply).not.toHaveBeenCalled()
+    expect(history[1]).toEqual({ role: 'model', parts: [{ text: '' }] })
+  })
+
+  it('surfaces Gemini authentication errors clearly', async () => {
+    const f = fakeFetch(geminiReply([], 'STOP', 400, 'API key not valid. Please pass a valid API key.'))
+    await expect(sendGeminiMessage('bad', 'gemini-2.5-flash', [], 'x', vi.fn(), design, f)).rejects.toThrow(
+      'Invalid API key',
+    )
   })
 })

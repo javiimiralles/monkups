@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-07T00:00:00Z",
+  "generatedAt": "2026-12-09T20:34:10Z",
   "title": "Design System: Monkups",
   "extensions": {
     "colorMeta": {
@@ -561,6 +561,10 @@
     ],
     "breakpoints": [
       {
+        "name": "compact",
+        "value": "1120px"
+      },
+      {
         "name": "stack",
         "value": "860px"
       }
@@ -638,6 +642,14 @@
       "description": "Stage label pills: lead in ink, status mint, notice peach.",
       "html": "<p class=\"ds-label\"><span>1080 x 1080</span><span>PNG</span><span class=\"ok\">Copied</span><span class=\"notice\">Video exceeds limit</span></p>",
       "css": ".ds-label{font-family:'Hanken Grotesk Variable',system-ui,sans-serif;font-size:13px;display:flex;flex-wrap:wrap;gap:6px;margin:0;font-size:12px;color:#61616c;font-variant-numeric:tabular-nums}.ds-label span{padding:5px 12px;border-radius:999px;background:#fff;box-shadow:0 1px 2px rgba(40,40,90,.06)}.ds-label span:first-child{background:#18181b;color:#fff;font-weight:600}.ds-label .ok{background:#ddf3d9;color:#18181b}.ds-label .notice{background:#fbe2db;color:#c2412f}"
+    },
+    {
+      "name": "Chat Composer",
+      "kind": "input",
+      "refersTo": "chat-composer",
+      "description": "Docked 22px AI chat input with provider chip and round ink send button.",
+      "html": "<form class=\"ds-composer\"><textarea rows=\"1\" placeholder=\"Ask to edit your mockup…\"></textarea><div class=\"ds-composer-bar\"><button type=\"button\" class=\"ds-model-chip\"><b>OpenAI</b><span>gpt-5</span></button><button type=\"submit\" class=\"ds-send\" aria-label=\"Send\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 19V5\"/><path d=\"M6 11l6-6 6 6\"/></svg></button></div></form>",
+      "css": ".ds-composer{font-family:'Hanken Grotesk Variable',system-ui,sans-serif;width:290px;padding:10px 10px 8px 14px;border-radius:22px;background:#f4f4f8;display:flex;flex-direction:column;gap:6px;transition:background-color 140ms ease-out,box-shadow 140ms ease-out}.ds-composer:focus-within{background:#fff;box-shadow:0 0 0 2px #7a72ee,0 14px 28px -18px rgba(60,56,140,.28)}.ds-composer textarea{font:inherit;font-size:13px;line-height:1.45;width:100%;border:0;background:transparent;color:#18181b;resize:none;outline:none}.ds-composer textarea::placeholder{color:#61616c}.ds-composer-bar{display:flex;align-items:center;justify-content:space-between;gap:8px}.ds-model-chip{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:3px 10px;border:0;border-radius:999px;background:rgba(255,255,255,.72);color:#61616c;font-size:11px;cursor:pointer}.ds-model-chip b{color:#18181b;font-weight:600}.ds-model-chip:hover{background:#fff;color:#18181b}.ds-send{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:999px;background:#18181b;color:#fff;cursor:pointer;transition:background-color 140ms ease-out,transform 140ms ease-out}.ds-send:hover{background:#000}.ds-send:active{transform:scale(.97)}"
     }
   ],
   "narrative": {
