@@ -45,7 +45,9 @@ import {
   type TextLikeOverlay,
 } from '../domain/overlays'
 import { rotationCss } from '../domain/styles'
+import { beforeCapture } from '../export/captureHooks'
 import { presetAngles } from '../render3d/angles'
+import { ensureFontsLoaded } from '../services/fontLoader'
 import { MAX_SCREENS, hasDesignContent, isVideoMedia, selectedScreenId, textLocale, useEditor } from '../state/editorStore'
 import { Device3D } from './Device3D'
 import { DeviceFrame } from './DeviceFrame'
@@ -232,6 +234,36 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
     setBoxes((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
   }
   useLayoutEffect(measure)
+  // Load any on-demand bundled fonts used by overlays, then re-measure selection boxes once faces resolve.
+  const overlayFontKey = overlays
+    .filter(isTextOverlay)
+    .map((o) => o.font)
+    .join(',')
+  useEffect(() => {
+    const fonts = overlays.filter(isTextOverlay).map((o) => o.font)
+    if (!fonts.length) return
+    let active = true
+    void ensureFontsLoaded(fonts).then(() => {
+      if (active) measure()
+    })
+    return () => {
+      active = false
+    }
+  }, [overlayFontKey])
+
+  // Ensure every active overlay font face is loaded before modern-screenshot captures the stage.
+  useEffect(() => {
+    return beforeCapture(async (_pixelRatio, capturing) => {
+      if (!capturing) return
+      const fonts = useEditor.getState().overlays.filter(isTextOverlay).map((o) => o.font)
+      if (!fonts.length) return
+      await ensureFontsLoaded(fonts)
+      if (typeof document !== 'undefined' && document.fonts?.ready) {
+        await document.fonts.ready
+      }
+    })
+  }, [])
+
   // Fonts load after the first paint and change text sizes without a render.
   useEffect(() => {
     const layer = overlayLayer.current
@@ -553,6 +585,7 @@ export type SelectionItem = {
 const textCss = (o: TextLikeOverlay, fontSize: number | undefined): CSSProperties => ({
   fontFamily: fontFamily(o.font),
   fontSize,
+  fontSizeAdjust: 'from-font',
   fontWeight: o.weight,
   fontStyle: o.italic ? 'italic' : 'normal',
   color: o.color,

@@ -85,9 +85,8 @@ import {
   type AnglePreset,
   type DeviceColor,
 } from '../render3d/angles'
+import { FontPicker } from './FontPicker'
 import {
-  FONTS,
-  fontFamily,
   isAnnotationOverlay,
   isTextOverlay,
   normalizeLocale,
@@ -97,7 +96,6 @@ import {
   type ArrowOverlay,
   type CalloutOverlay,
   type CalloutShape,
-  type FontId,
   type HighlightOverlay,
   type Overlay,
   type OverlayKind,
@@ -1976,18 +1974,7 @@ function TextFields({ overlay: o }: { overlay: TextLikeOverlay }) {
           set(locale ? { translations: { ...o.translations, [locale]: e.target.value } } : { text: e.target.value })
         }
       />
-      <select
-        aria-label="Font"
-        value={o.font}
-        style={{ fontFamily: fontFamily(o.font) }}
-        onChange={(e) => set({ font: e.target.value as FontId })}
-      >
-        {FONTS.map((f) => (
-          <option key={f.id} value={f.id} style={{ fontFamily: f.family }}>
-            {f.label}
-          </option>
-        ))}
-      </select>
+      <FontPicker ariaLabel="Font" value={o.font} onChange={(font) => set({ font })} />
       <div className="pair">
         <select aria-label="Weight" value={o.weight} onChange={(e) => set({ weight: +e.target.value })}>
           {WEIGHTS.map((w) => (

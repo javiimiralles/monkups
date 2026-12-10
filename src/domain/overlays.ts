@@ -1,17 +1,74 @@
 import type { MediaSize } from './project'
 
-/** Curated, locally bundled fonts; `family` is the CSS family name each package registers. */
-export const FONTS = [
-  { id: 'hanken-grotesk', label: 'Hanken Grotesk', family: "'Hanken Grotesk Variable', sans-serif" },
-  { id: 'inter', label: 'Inter', family: "'Inter Variable', sans-serif" },
-  { id: 'dm-sans', label: 'DM Sans', family: "'DM Sans Variable', sans-serif" },
-  { id: 'space-grotesk', label: 'Space Grotesk', family: "'Space Grotesk Variable', sans-serif" },
-  { id: 'fraunces', label: 'Fraunces', family: "'Fraunces Variable', serif" },
-  { id: 'instrument-serif', label: 'Instrument Serif', family: "'Instrument Serif', serif" },
+export const FONT_CATEGORIES = [
+  { id: 'sans', label: 'Sans-serif' },
+  { id: 'serif', label: 'Serif' },
+  { id: 'display', label: 'Display' },
+  { id: 'mono', label: 'Monospace' },
+  { id: 'handwriting', label: 'Handwriting' },
 ] as const
 
-export type FontId = (typeof FONTS)[number]['id']
-export const fontFamily = (id: FontId) => (FONTS.find((f) => f.id === id) ?? FONTS[0]).family
+export type FontCategory = (typeof FONT_CATEGORIES)[number]['id']
+
+/** Curated, locally bundled fonts; `family` is the CSS family name each package registers. */
+export const FONTS = [
+  // Sans-serif
+  { id: 'hanken-grotesk', label: 'Hanken Grotesk', family: "'Hanken Grotesk Variable', sans-serif", category: 'sans' },
+  { id: 'inter', label: 'Inter', family: "'Inter Variable', sans-serif", category: 'sans' },
+  { id: 'dm-sans', label: 'DM Sans', family: "'DM Sans Variable', sans-serif", category: 'sans' },
+  { id: 'space-grotesk', label: 'Space Grotesk', family: "'Space Grotesk Variable', sans-serif", category: 'sans' },
+  { id: 'plus-jakarta-sans', label: 'Plus Jakarta Sans', family: "'Plus Jakarta Sans Variable', sans-serif", category: 'sans' },
+  { id: 'outfit', label: 'Outfit', family: "'Outfit Variable', sans-serif", category: 'sans' },
+  { id: 'manrope', label: 'Manrope', family: "'Manrope Variable', sans-serif", category: 'sans' },
+  { id: 'bricolage-grotesque', label: 'Bricolage Grotesque', family: "'Bricolage Grotesque Variable', sans-serif", category: 'sans' },
+  { id: 'sora', label: 'Sora', family: "'Sora Variable', sans-serif", category: 'sans' },
+  { id: 'montserrat', label: 'Montserrat', family: "'Montserrat Variable', sans-serif", category: 'sans' },
+  { id: 'poppins', label: 'Poppins', family: "'Poppins', sans-serif", category: 'sans' },
+  { id: 'figtree', label: 'Figtree', family: "'Figtree Variable', sans-serif", category: 'sans' },
+  { id: 'geist', label: 'Geist', family: "'Geist Variable', sans-serif", category: 'sans' },
+  { id: 'urbanist', label: 'Urbanist', family: "'Urbanist Variable', sans-serif", category: 'sans' },
+  { id: 'work-sans', label: 'Work Sans', family: "'Work Sans Variable', sans-serif", category: 'sans' },
+  { id: 'rubik', label: 'Rubik', family: "'Rubik Variable', sans-serif", category: 'sans' },
+
+  // Serif
+  { id: 'fraunces', label: 'Fraunces', family: "'Fraunces Variable', serif", category: 'serif' },
+  { id: 'instrument-serif', label: 'Instrument Serif', family: "'Instrument Serif', serif", category: 'serif' },
+  { id: 'playfair-display', label: 'Playfair Display', family: "'Playfair Display Variable', serif", category: 'serif' },
+  { id: 'lora', label: 'Lora', family: "'Lora Variable', serif", category: 'serif' },
+  { id: 'newsreader', label: 'Newsreader', family: "'Newsreader Variable', serif", category: 'serif' },
+  { id: 'cormorant-garamond', label: 'Cormorant Garamond', family: "'Cormorant Garamond Variable', serif", category: 'serif' },
+  { id: 'merriweather', label: 'Merriweather', family: "'Merriweather Variable', serif", category: 'serif' },
+  { id: 'dm-serif-display', label: 'DM Serif Display', family: "'DM Serif Display', serif", category: 'serif' },
+
+  // Display
+  { id: 'syne', label: 'Syne', family: "'Syne Variable', sans-serif", category: 'display' },
+  { id: 'bebas-neue', label: 'Bebas Neue', family: "'Bebas Neue', sans-serif", category: 'display' },
+  { id: 'oswald', label: 'Oswald', family: "'Oswald Variable', sans-serif", category: 'display' },
+  { id: 'anton', label: 'Anton', family: "'Anton', sans-serif", category: 'display' },
+  { id: 'archivo-black', label: 'Archivo Black', family: "'Archivo Black', sans-serif", category: 'display' },
+  { id: 'unbounded', label: 'Unbounded', family: "'Unbounded Variable', sans-serif", category: 'display' },
+  { id: 'righteous', label: 'Righteous', family: "'Righteous', sans-serif", category: 'display' },
+  { id: 'silkscreen', label: 'Silkscreen', family: "'Silkscreen', monospace", category: 'display' },
+
+  // Monospace
+  { id: 'jetbrains-mono', label: 'JetBrains Mono', family: "'JetBrains Mono Variable', monospace", category: 'mono' },
+  { id: 'fira-code', label: 'Fira Code', family: "'Fira Code Variable', monospace", category: 'mono' },
+  { id: 'geist-mono', label: 'Geist Mono', family: "'Geist Mono Variable', monospace", category: 'mono' },
+  { id: 'space-mono', label: 'Space Mono', family: "'Space Mono', monospace", category: 'mono' },
+  { id: 'ibm-plex-mono', label: 'IBM Plex Mono', family: "'IBM Plex Mono', monospace", category: 'mono' },
+
+  // Handwriting
+  { id: 'caveat', label: 'Caveat', family: "'Caveat Variable', cursive", category: 'handwriting' },
+  { id: 'dancing-script', label: 'Dancing Script', family: "'Dancing Script Variable', cursive", category: 'handwriting' },
+  { id: 'pacifico', label: 'Pacifico', family: "'Pacifico', cursive", category: 'handwriting' },
+  { id: 'permanent-marker', label: 'Permanent Marker', family: "'Permanent Marker', cursive", category: 'handwriting' },
+  { id: 'shantell-sans', label: 'Shantell Sans', family: "'Shantell Sans Variable', cursive", category: 'handwriting' },
+] as const
+
+export type FontMeta = (typeof FONTS)[number]
+export type FontId = FontMeta['id']
+export const fontMeta = (id: FontId): FontMeta => FONTS.find((f) => f.id === id) ?? FONTS[0]
+export const fontFamily = (id: FontId) => fontMeta(id).family
 
 /** Position and width are in percent of the stage (x and width of its width, y of its height). */
 type Placed = { id: string; x: number; y: number; width: number; rotation: number; opacity: number }

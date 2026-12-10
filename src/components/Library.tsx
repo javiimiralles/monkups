@@ -7,6 +7,7 @@ import { thumbnailBlob } from '../export/exportImage'
 import { deleteProject, duplicateProject, listProjects, renameProject, saveProject } from '../services/projectDb'
 import { hasUnsavedDesign, toRecord, useEditor } from '../state/editorStore'
 import { BrandKitsTab } from './BrandKitsTab'
+import { ProjectMenu } from './ProjectMenu'
 import { TemplatesTab } from './TemplatesTab'
 
 export type LibraryTab = 'templates' | 'brand-kits' | 'projects'
@@ -44,6 +45,7 @@ export function Library({ tab: initialTab, stageRef, onClose }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
+      if (document.querySelector('.project-menu:popover-open')) return
       if (renamingId) {
         setRenamingId(null)
         return
@@ -200,57 +202,59 @@ export function Library({ tab: initialTab, stageRef, onClose }: Props) {
                 <div key={p.id} className={`card ${project?.id === p.id ? 'on' : ''}`}>
                   <Thumb blob={p.thumbnail} />
                   {renamingId === p.id ? (
-                    <form
-                      className="card-rename"
-                      onSubmit={(e) => {
-                        e.preventDefault()
-                        commitRename(p)
-                      }}
-                    >
-                      <input
-                        type="text"
-                        aria-label={`Rename ${p.name}`}
-                        value={renameDraft}
-                        autoFocus
-                        onChange={(e) => setRenameDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Escape') {
-                            e.preventDefault()
-                            e.stopPropagation()
-                            cancelRename()
-                          }
+                    <>
+                      <form
+                        className="card-rename"
+                        onSubmit={(e) => {
+                          e.preventDefault()
+                          commitRename(p)
                         }}
-                      />
-                      <div className="card-rename-actions">
-                        <button type="submit" className="primary">
-                          Save
-                        </button>
-                        <button type="button" onClick={cancelRename}>
-                          Cancel
-                        </button>
-                      </div>
-                    </form>
+                      >
+                        <input
+                          type="text"
+                          aria-label={`Rename ${p.name}`}
+                          value={renameDraft}
+                          autoFocus
+                          onChange={(e) => setRenameDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              e.preventDefault()
+                              e.stopPropagation()
+                              cancelRename()
+                            }
+                          }}
+                        />
+                        <div className="card-rename-actions">
+                          <button type="submit" className="primary">
+                            Save
+                          </button>
+                          <button type="button" onClick={cancelRename}>
+                            Cancel
+                          </button>
+                        </div>
+                      </form>
+                      <small>{new Date(p.updatedAt).toLocaleString()}</small>
+                    </>
                   ) : (
-                    <span className="card-title">{p.name}</span>
+                    <div className="card-meta">
+                      <div className="card-meta-text">
+                        <span className="card-title">{p.name}</span>
+                        <small>{new Date(p.updatedAt).toLocaleString()}</small>
+                      </div>
+                      <ProjectMenu
+                        projectName={p.name}
+                        onOpen={() => {
+                          if (!confirmDiscard()) return
+                          openProject(p)
+                          onClose()
+                        }}
+                        onRename={() => startRename(p)}
+                        onDuplicate={() => duplicate(p)}
+                        onExport={() => exportArchive(p)}
+                        onDelete={() => remove(p)}
+                      />
+                    </div>
                   )}
-                  <small>{new Date(p.updatedAt).toLocaleString()}</small>
-                  <div className="card-actions">
-                    <button
-                      onClick={() => {
-                        if (!confirmDiscard()) return
-                        openProject(p)
-                        onClose()
-                      }}
-                    >
-                      Open
-                    </button>
-                    <button onClick={() => startRename(p)}>Rename</button>
-                    <button onClick={() => duplicate(p)}>Duplicate</button>
-                    <button onClick={() => exportArchive(p)}>Export</button>
-                    <button className="danger" onClick={() => remove(p)}>
-                      Delete
-                    </button>
-                  </div>
                 </div>
               ))}
             </div>

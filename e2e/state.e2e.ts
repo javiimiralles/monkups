@@ -134,7 +134,8 @@ test('a saved project appears in the library and loads back after New', async ({
 
   await page.getByRole('button', { name: 'Projects' }).click()
   const card = library(page).locator('.card', { hasText: 'E2E Project' })
-  await card.getByRole('button', { name: 'Open' }).click()
+  await card.getByRole('button', { name: 'Actions for E2E Project' }).click()
+  await card.locator('.project-menu-item', { hasText: 'Open' }).click()
   await expect(library(page)).toBeHidden()
   await expect(page.locator('.topbar .project')).toHaveText('E2E Project')
   await expect(thumbs(page)).toHaveCount(1)

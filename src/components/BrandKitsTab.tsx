@@ -3,8 +3,10 @@ import { applyBrandKit, extractBrandKitDraft, type BrandKitRecord } from '../dom
 import { FONTS, fontFamily, type FontId, type LogoOverlay } from '../domain/overlays'
 import { pickSettings, type MediaSize, type Settings } from '../domain/project'
 import type { WatermarkPosition } from '../domain/scene'
+import { ensureFontsLoaded } from '../services/fontLoader'
 import { deleteBrandKit, listBrandKits, saveBrandKit } from '../services/libraryDb'
 import { useEditor } from '../state/editorStore'
+import { FontPicker } from './FontPicker'
 
 type Props = {
   onClose: () => void
@@ -71,6 +73,10 @@ export function BrandKitsTab({ onClose }: Props) {
   useEffect(() => {
     refresh()
   }, [])
+
+  useEffect(() => {
+    if (kits.length) void ensureFontsLoaded(kits.map((k) => k.font))
+  }, [kits])
 
   const handleUploadLogo = async (file: File) => {
     if (!file.type.startsWith('image/')) return
@@ -160,37 +166,34 @@ export function BrandKitsTab({ onClose }: Props) {
 
           <div className="kit-field">
             <label htmlFor={fontId}>Font</label>
-            <select id={fontId} name="font" value={font} onChange={(e) => setFont(e.target.value as FontId)}>
-              {FONTS.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.label}
-                </option>
-              ))}
-            </select>
+            <FontPicker id={fontId} value={font} onChange={setFont} />
           </div>
 
-          <div className="kit-colors">
-            <label htmlFor={primaryId} className="color">
-              <span>Primary</span>
-              <input
-                id={primaryId}
-                name="primaryColor"
-                type="color"
-                value={primary}
-                onChange={(e) => setPrimary(e.target.value)}
-              />
-            </label>
-            <label htmlFor={secondaryId} className="color">
-              <span>Secondary</span>
-              <input
-                id={secondaryId}
-                name="secondaryColor"
-                type="color"
-                value={secondary}
-                onChange={(e) => setSecondary(e.target.value)}
-              />
-            </label>
-          </div>
+          <fieldset className="kit-field kit-colors-group">
+            <legend>Colors</legend>
+            <div className="kit-colors">
+              <label htmlFor={primaryId} className="color">
+                <span>Primary</span>
+                <input
+                  id={primaryId}
+                  name="primaryColor"
+                  type="color"
+                  value={primary}
+                  onChange={(e) => setPrimary(e.target.value)}
+                />
+              </label>
+              <label htmlFor={secondaryId} className="color">
+                <span>Secondary</span>
+                <input
+                  id={secondaryId}
+                  name="secondaryColor"
+                  type="color"
+                  value={secondary}
+                  onChange={(e) => setSecondary(e.target.value)}
+                />
+              </label>
+            </div>
+          </fieldset>
 
           <div className="kit-field">
             <label htmlFor={watermarkId}>Watermark text</label>

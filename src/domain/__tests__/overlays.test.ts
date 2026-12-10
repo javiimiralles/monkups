@@ -4,7 +4,10 @@ import {
   normalizeLocale,
   overlayText,
   withOverlayText,
+  FONT_CATEGORIES,
   FONTS,
+  fontFamily,
+  fontMeta,
   arrowGeometry,
   hexToRgba,
   isAnnotationOverlay,
@@ -17,6 +20,7 @@ import {
   redactPixelCellPx,
   strokeWidthPx,
 } from '../overlays'
+import { REGISTERED_FONT_LOADERS } from '../../services/fontLoader'
 import { DEFAULT_SETTINGS, TEMPLATES, applyTemplate, restoreSettings } from '../project'
 
 describe('newOverlay', () => {
@@ -294,5 +298,33 @@ describe('localized texts', () => {
     expect(normalizeLocale('  pt-BR ')).toBe('pt-BR')
     expect(normalizeLocale('es/../x')).toBe('esx')
     expect(normalizeLocale('   ')).toBe('')
+  })
+})
+
+describe('font catalog', () => {
+  it('exposes unique font ids across all categories with registered local loaders', () => {
+    const ids = FONTS.map((f) => f.id)
+    expect(new Set(ids).size).toBe(FONTS.length)
+    expect(FONTS.length).toBeGreaterThanOrEqual(40)
+
+    const validCategories = new Set(FONT_CATEGORIES.map((c) => c.id))
+    for (const font of FONTS) {
+      expect(validCategories.has(font.category)).toBe(true)
+      expect(font.label.trim().length).toBeGreaterThan(0)
+      expect(font.family.trim().length).toBeGreaterThan(0)
+      expect(fontMeta(font.id)).toEqual(font)
+      expect(fontFamily(font.id)).toBe(font.family)
+    }
+
+    for (const cat of FONT_CATEGORIES) {
+      expect(FONTS.filter((f) => f.category === cat.id).length).toBeGreaterThanOrEqual(4)
+    }
+
+    expect(new Set(REGISTERED_FONT_LOADERS)).toEqual(new Set(ids))
+  })
+
+  it('falls back to the default font when given an unknown font id', () => {
+    // @ts-expect-error testing runtime fallback for legacy or corrupted project data
+    expect(fontFamily('unknown-font')).toBe(FONTS[0].family)
   })
 })
