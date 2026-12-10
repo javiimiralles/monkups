@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CustomTemplateRecord } from '../../domain/brandKit'
+import type { BrandKitRecord, CustomTemplateRecord } from '../../domain/brandKit'
 import { newOverlay } from '../../domain/overlays'
 import { DEFAULT_SETTINGS, TEMPLATES, newScreen, type ProjectRecord } from '../../domain/project'
 import { useEditor } from '../../state/editorStore'
 import {
   handleBridgeRequest,
+  type BrandKitSummary,
   type BridgeDeps,
   type ExportImageResult,
   type ProjectSummary,
@@ -39,9 +40,22 @@ function makeProjectRecord(overrides: Partial<ProjectRecord> = {}): ProjectRecor
   }
 }
 
+function makeBrandKit(overrides: Partial<BrandKitRecord> = {}): BrandKitRecord {
+  return {
+    id: 'kit-1',
+    name: 'Acme Brand',
+    updatedAt: 1700000002000,
+    colors: { primary: '#112233', secondary: '#445566' },
+    font: 'space-grotesk',
+    watermark: { text: '@acme', position: 'bottom-right', opacity: 60 },
+    ...overrides,
+  }
+}
+
 function baseDeps(overrides: Partial<BridgeDeps> = {}): Partial<BridgeDeps> {
   return {
     listCustomTemplates: vi.fn(async () => []),
+    listBrandKits: vi.fn(async () => []),
     listProjects: vi.fn(async () => []),
     getProject: vi.fn(async () => undefined),
     putProject: vi.fn(async (record) => record),
@@ -178,6 +192,47 @@ describe('handleBridgeRequest', () => {
       await expect(
         handleBridgeRequest({ id: '6', tool: 'apply_template', args: { id: '' } }, baseDeps()),
       ).rejects.toThrow()
+    })
+  })
+
+  describe('list_brand_kits & apply_brand_kit', () => {
+    it('lists saved brand kits without leaking blobs', async () => {
+      const kit = makeBrandKit({ logo: { blob: new Blob(['logo']), size: { width: 100, height: 40 } } })
+      const result = (await handleBridgeRequest(
+        { id: 'bk-1', tool: 'list_brand_kits' },
+        baseDeps({ listBrandKits: vi.fn(async () => [kit]) }),
+      )) as BrandKitSummary[]
+
+      expect(result).toEqual([
+        {
+          id: 'kit-1',
+          name: 'Acme Brand',
+          updatedAt: 1700000002000,
+          colors: { primary: '#112233', secondary: '#445566' },
+          font: 'space-grotesk',
+          hasLogo: true,
+        },
+      ])
+    })
+
+    it('applies a brand kit by id and attaches its logo when present', async () => {
+      const kit = makeBrandKit({ logo: { blob: new Blob(['logo']), size: { width: 120, height: 60 } } })
+      const createObjectURL = vi.fn(() => 'blob:kit-logo')
+      const result = (await handleBridgeRequest(
+        { id: 'bk-2', tool: 'apply_brand_kit', args: { id: 'kit-1' } },
+        baseDeps({ listBrandKits: vi.fn(async () => [kit]), createObjectURL }),
+      )) as { brandKit: { id: string; name: string }; design: { background: { kind: string; from?: string } } }
+
+      expect(result.brandKit).toEqual({ id: 'kit-1', name: 'Acme Brand' })
+      expect(result.design.background).toMatchObject({ kind: 'gradient', from: '#112233', to: '#445566' })
+      expect(createObjectURL).toHaveBeenCalledTimes(1)
+      expect(useEditor.getState().watermark.text).toBe('@acme')
+    })
+
+    it('throws when brand kit id is unknown', async () => {
+      await expect(
+        handleBridgeRequest({ id: 'bk-3', tool: 'apply_brand_kit', args: { id: 'missing' } }, baseDeps()),
+      ).rejects.toThrow('Brand kit not found: missing')
     })
   })
 

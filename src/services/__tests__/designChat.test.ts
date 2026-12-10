@@ -1,6 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import { describe, expect, it, vi } from 'vitest'
 import {
+  CHAT_TOOLS,
   sendChatMessage,
   sendGeminiMessage,
   sendOpenAIMessage,
@@ -14,13 +15,13 @@ import {
 type Reply = Pick<Anthropic.Beta.BetaMessage, 'content' | 'stop_reason'>
 
 function fakeClient(replies: Reply[]) {
-  const stream = vi.fn(() => ({ finalMessage: async () => replies.shift()! }))
+  const stream = vi.fn((_params?: unknown) => ({ finalMessage: async () => replies.shift()! }))
   return { client: { beta: { messages: { stream } } } as unknown as ChatClient, stream }
 }
 
 const text = (t: string) => ({ type: 'text', text: t, citations: null }) as Anthropic.Beta.BetaTextBlock
-const toolUse = (input: unknown) =>
-  ({ type: 'tool_use', id: 'tu_1', name: 'apply_design', input }) as Anthropic.Beta.BetaToolUseBlock
+const toolUse = (input: unknown, name = 'apply_design', id = 'tu_1') =>
+  ({ type: 'tool_use', id, name, input }) as Anthropic.Beta.BetaToolUseBlock
 const design = async () => ({ ratio: '9:16' })
 
 describe('sendChatMessage', () => {
@@ -77,11 +78,44 @@ describe('sendChatMessage', () => {
     expect(await sendChatMessage(client, [], 'x', vi.fn(), design)).toBe('Claude declined this request.')
   })
 
-  it('sends Anthropic keys to Claude Opus 5.5 with server-side fallbacks', async () => {
+  it('sends Anthropic keys to Claude Opus 5.5 with server-side fallbacks and all chat tools', async () => {
     const { client, stream } = fakeClient([{ content: [text('ok')], stop_reason: 'end_turn' }])
     await sendChatMessage(client, [], 'x', vi.fn(), design)
     expect(stream.mock.calls[0]).toMatchObject([
       { model: 'claude-opus-5-5', fallbacks: 'default', betas: ['server-side-fallback-2026-07-01'] },
+    ])
+    const sentTools = (stream.mock.calls[0][0] as { tools: { name: string }[] }).tools.map((t) => t.name)
+    expect(sentTools).toEqual(CHAT_TOOLS.map((t) => t.name))
+    expect(sentTools).toContain('get_preview')
+    expect(sentTools).toContain('apply_template')
+    expect(sentTools).toContain('apply_brand_kit')
+  })
+
+  it('dispatches bridge tools and returns get_preview as an Anthropic image tool_result', async () => {
+    const { client } = fakeClient([
+      { content: [toolUse({}, 'list_templates', 'tu_tpl'), toolUse({}, 'get_preview', 'tu_img')], stop_reason: 'tool_use' },
+      { content: [text('Looks balanced.')], stop_reason: 'end_turn' },
+    ])
+    const bridge = vi.fn(async (tool: string) => {
+      if (tool === 'list_templates') return [{ id: 'app-trio', name: 'App Trio' }]
+      if (tool === 'get_preview') return 'iVBORw0KGgo='
+      return {}
+    })
+    const history: Anthropic.Beta.BetaMessageParam[] = []
+
+    expect(await sendChatMessage(client, history, 'check preview', vi.fn(), design, undefined, bridge)).toBe('Looks balanced.')
+    expect(bridge).toHaveBeenCalledWith('list_templates', {})
+    expect(bridge).toHaveBeenCalledWith('get_preview')
+    expect(history[2].content).toEqual([
+      { type: 'tool_result', tool_use_id: 'tu_tpl', content: '[{"id":"app-trio","name":"App Trio"}]' },
+      {
+        type: 'tool_result',
+        tool_use_id: 'tu_img',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'iVBORw0KGgo=' } },
+          { type: 'text', text: 'Current stage preview PNG.' },
+        ],
+      },
     ])
   })
 
@@ -108,7 +142,7 @@ describe('sendOpenRouterMessage', () => {
     expect((init as RequestInit).headers).toMatchObject({ Authorization: 'Bearer sk-or-k' })
     const body = bodyOf(f)
     expect(body.model).toBe('openai/gpt-5')
-    expect(body.tools).toMatchObject([{ type: 'function', function: { name: 'apply_design' } }])
+    expect((body.tools as { function: { name: string } }[]).map((t) => t.function.name)).toEqual(CHAT_TOOLS.map((t) => t.name))
     expect(body.messages).toMatchObject([{ role: 'system' }, { role: 'user', content: expect.stringContaining('hello') }])
     expect(history.map((m) => m.role)).toEqual(['user', 'assistant'])
   })
@@ -166,6 +200,44 @@ describe('sendOpenRouterMessage', () => {
       sendOpenRouterMessage('k', 'm', [], 'x', vi.fn(), design, fakeFetch(reply({} as Choice, 401))),
     ).rejects.toThrow('Invalid API key')
   })
+
+  it('attaches get_preview as a follow-up user image message and strips base64 from export_image', async () => {
+    const f = fakeFetch(
+      reply({
+        finish_reason: 'tool_calls',
+        message: {
+          role: 'assistant',
+          content: null,
+          tool_calls: [
+            { id: 'c_prev', type: 'function', function: { name: 'get_preview', arguments: '{}' } },
+            { id: 'c_exp', type: 'function', function: { name: 'export_image', arguments: '{"format":"png","scale":2}' } },
+          ],
+        },
+      }),
+      reply({ finish_reason: 'stop', message: { role: 'assistant', content: 'Exported.' } }),
+    )
+    const bridge = vi.fn(async (tool: string) => {
+      if (tool === 'get_preview') return 'cHJldmlldw=='
+      if (tool === 'export_image')
+        return { base64: 'HUGE_BASE64', mimeType: 'image/png', filename: 'deck.png', width: 2580, height: 5592, bytes: 999 }
+      return {}
+    })
+    const history: OpenRouterMessage[] = []
+
+    expect(await sendOpenRouterMessage('k', 'm', history, 'export', vi.fn(), design, f, bridge)).toBe('Exported.')
+    expect(history[3]).toEqual({
+      role: 'tool',
+      tool_call_id: 'c_exp',
+      content: '{"filename":"deck.png","mimeType":"image/png","width":2580,"height":5592,"bytes":999,"downloaded":true}',
+    })
+    expect(history[4]).toEqual({
+      role: 'user',
+      content: [
+        { type: 'text', text: 'Current canvas preview:' },
+        { type: 'image_url', image_url: { url: 'data:image/png;base64,cHJldmlldw==' } },
+      ],
+    })
+  })
 })
 
 describe('sendOpenAIMessage & sendOpenCodeMessage', () => {
@@ -221,9 +293,8 @@ describe('sendGeminiMessage', () => {
     expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent')
     expect((init as RequestInit).headers).toMatchObject({ 'x-goog-api-key': 'AIza-test' })
     const body = JSON.parse((init as RequestInit).body as string) as Record<string, unknown>
-    expect(body.tools).toMatchObject([
-      { functionDeclarations: [{ name: 'apply_design', parametersJsonSchema: expect.any(Object) }] },
-    ])
+    const decls = (body.tools as { functionDeclarations: { name: string }[] }[])[0].functionDeclarations
+    expect(decls.map((d) => d.name)).toEqual(CHAT_TOOLS.map((t) => t.name))
     expect(history.map((m) => m.role)).toEqual(['user', 'model'])
   })
 
@@ -277,5 +348,25 @@ describe('sendGeminiMessage', () => {
     await expect(sendGeminiMessage('bad', 'gemini-2.5-flash', [], 'x', vi.fn(), design, f)).rejects.toThrow(
       'Invalid API key',
     )
+  })
+
+  it('attaches get_preview inlineData alongside functionResponse for Gemini', async () => {
+    const f = fakeFetch(
+      geminiReply([{ functionCall: { name: 'get_preview', args: {} } }]),
+      geminiReply([{ text: 'Looks good.' }]),
+    )
+    const bridge = vi.fn(async () => 'cHJldmlldw==')
+    const history: GeminiMessage[] = []
+
+    expect(await sendGeminiMessage('AIza-test', 'gemini-2.5-flash', history, 'inspect', vi.fn(), design, f, bridge)).toBe(
+      'Looks good.',
+    )
+    expect(history[2]).toEqual({
+      role: 'user',
+      parts: [
+        { functionResponse: { name: 'get_preview', response: { result: 'Preview captured and attached as an image.' } } },
+        { inlineData: { mimeType: 'image/png', data: 'cHJldmlldw==' } },
+      ],
+    })
   })
 })

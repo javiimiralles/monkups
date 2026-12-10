@@ -4,6 +4,10 @@ export const ApplyTemplateSchema = z.strictObject({
   id: z.string().min(1).describe('Template id from list_templates'),
 })
 
+export const ApplyBrandKitSchema = z.strictObject({
+  id: z.string().min(1).describe('Brand kit id from list_brand_kits'),
+})
+
 export const LoadProjectSchema = z.strictObject({
   id: z.string().min(1).describe('Project id from list_projects'),
 })
@@ -35,6 +39,7 @@ export const ExportImageSchema = z.strictObject({
 })
 
 export type ApplyTemplateInput = z.infer<typeof ApplyTemplateSchema>
+export type ApplyBrandKitInput = z.infer<typeof ApplyBrandKitSchema>
 export type LoadProjectInput = z.infer<typeof LoadProjectSchema>
 export type SaveProjectInput = z.infer<typeof SaveProjectSchema>
 export type ExportImageInput = z.infer<typeof ExportImageSchema>

@@ -4,7 +4,7 @@ import { DEVICES } from './devices.ts'
 import { LAYOUT_PRESETS } from './layout.ts'
 import { FONTS, newOverlay, type Overlay } from './overlays.ts'
 import { MAX_SCREENS, newScreen, type MediaSize, type Settings } from './project.ts'
-import { PATTERNS, RATIOS, SCENES } from './scene.ts'
+import { MAX_PANELS, PATTERNS, RATIOS, SCENES } from './scene.ts'
 import { FRAME_STYLES } from './styles.ts'
 import { ANGLE_PRESETS, DEVICE_COLORS } from '../render3d/angles.ts'
 
@@ -13,6 +13,11 @@ const ids = <T extends string>(list: readonly { id: T }[]) => oneOf(list.map((x)
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'a #rrggbb colour')
 const percent = z.number().min(0).max(100)
+const localeCode = z
+  .string()
+  .min(1)
+  .max(16)
+  .regex(/^[A-Za-z0-9_-]+$/, 'letters, digits, - and _')
 
 const screen = z.strictObject({
   deviceId: ids(DEVICES).describe('Device frame; *-3d are realistic 3D models that use angle, color, camera and lidAngle'),
@@ -74,6 +79,10 @@ const textStyle = {
   lineHeight: z.number().min(0.6).max(3).optional(),
   letterSpacing: z.number().min(-0.2).max(1).optional().describe('In em'),
   uppercase: z.boolean().optional(),
+  translations: z
+    .record(localeCode, z.string().max(200))
+    .optional()
+    .describe('Localized text overrides keyed by locale code (e.g. { "es": "Descarga ya" })'),
 }
 
 const overlay = z.discriminatedUnion('kind', [
@@ -142,6 +151,24 @@ export const DesignPatchSchema = z.strictObject({
     .describe('All screens in order; screen i keeps the image of current screen i, extra current screens are removed'),
   layout: z.strictObject({ preset: ids(LAYOUT_PRESETS), gap: z.number().min(0).max(20) }).optional(),
   ratio: ids(RATIOS).optional(),
+  panels: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_PANELS)
+    .optional()
+    .describe(
+      'Number of side-by-side panoramic panels (1-10) sharing one continuous canvas; image export slices them into separate frames (ideal for multi-panel App Store screenshot sets)',
+    ),
+  locales: z
+    .array(localeCode)
+    .max(20)
+    .refine((list) => new Set(list).size === list.length, 'Each locale may appear once')
+    .optional()
+    .describe('Extra text language codes (e.g. ["es", "fr"]); empty array disables localized texts'),
+  baseLocale: localeCode
+    .optional()
+    .describe('Folder/label name for the base language when exporting localized sets (default "default")'),
   radius: z.number().min(0).max(120).optional().describe('Corner radius of screenshot, browser, and desktop window frames'),
   frameStyle: ids(FRAME_STYLES).optional(),
   rotation: z

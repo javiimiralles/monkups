@@ -5,10 +5,17 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { z } from 'zod'
 import { DesignPatchSchema } from '../domain/designPatch'
-import { handleBridgeRequest } from '../mcp/bridge'
+import { handleBridgeRequest, type BridgeTool, type ExportImageResult } from '../mcp/bridge'
+import {
+  ApplyBrandKitSchema,
+  ApplyTemplateSchema,
+  ExportImageSchema,
+  LoadProjectSchema,
+  SaveProjectSchema,
+} from '../mcp/schemas'
 import { PROVIDER_BY_ID, type ChatProvider } from './chatProviders'
 
-const MAX_TOOL_ROUNDS = 6
+const MAX_TOOL_ROUNDS = 10
 const TOO_MANY_ROUNDS = 'Stopped after too many design changes in one turn. Try a smaller request.'
 const INVALID_KEY_MSG = 'Invalid API key. Open chat settings to enter another one.'
 const RATE_LIMIT_MSG = 'Rate limited by the provider. Wait a moment and try again.'
@@ -24,46 +31,189 @@ const OPENCODE_URL = 'https://opencode.ai/zen/v1/chat/completions'
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions'
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models'
 
-const SYSTEM = `You edit designs in Monkups, an editor for App Store and marketing screenshot mockups.
+const SYSTEM = `You are a senior visual designer editing mockups in Monkups, an editor for App Store, SaaS, and marketing screenshot designs.
 Each user message ends with the current design as JSON inside <current_design>.
-To change the design, call apply_design with only the keys you change; omitted keys keep their value.
-"screens" and "overlays" are complete lists: overlays you list by id are updated, unlisted ones are removed, and new ones need no id.
-Images, image backgrounds and logos belong to the user and cannot be changed; say so if asked.
-If a request is unclear, ask one short question instead of guessing.
-After applying changes, reply in the user's language with one or two short sentences about what changed.`
 
-const { $schema: _, ...inputSchema } = z.toJSONSchema(DesignPatchSchema) as Record<string, unknown>
-const TOOL_NAME = 'apply_design'
-const TOOL_DESCRIPTION = 'Apply a partial change to the current design. Returns the updated design.'
+Tools available:
+- apply_design: apply a partial patch (omitted keys keep their value). Use the full power of the editor when creating or upgrading a design: ratio, panoramic panels, device frames (including realistic *-3d models with angle/color/camera), layout, frameStyle, shadow, mesh/gradient/solid backgrounds, pattern, grain, scene lighting, watermark, animation, overlays (text, button, arrow, callout, step, highlight, redact), and locales/translations.
+- get_preview: render the current canvas as a PNG so you can visually inspect composition, legibility, contrast, and overlap. Call get_preview after major layout, multi-panel, or overlay changes and refine if anything looks cramped, clipped, or misaligned.
+- list_templates / apply_template: inspect and apply built-in or saved custom templates while preserving the user's screenshots.
+- list_brand_kits / apply_brand_kit: inspect and apply the user's saved Brand Kits (palette, font, watermark, logo).
+- list_projects / load_project / save_project: browse, open, or save projects in local storage.
+- export_image: render and download the current stage as PNG, JPEG, or WebP.
 
-const TOOL: Anthropic.Beta.BetaTool = {
-  name: TOOL_NAME,
-  description: TOOL_DESCRIPTION,
-  input_schema: inputSchema as Anthropic.Beta.BetaTool.InputSchema,
-  eager_input_streaming: true,
+Important rules:
+- "screens" and "overlays" are complete lists in apply_design: screen i keeps the image of current screen i; overlays listed by id are updated, unlisted ones are removed, and new ones need no id.
+- Multi-panel panoramic designs (e.g. 3 App Store panels): set "panels" (1-10) and an appropriate "ratio" (such as "app-store-iphone" or "app-store-ipad"). All coordinates (overlay x, width, size) are percentages of the FULL panoramic canvas width: for N panels, panel i (0-based) occupies x from (i/N)*100 to ((i+1)/N)*100, so size text and width proportionally (e.g. for 3 panels, headline width ~26-28 and size ~2.0-2.8). Position each screen cleanly within its panel using layout + dx/dy/scale.
+- User screenshots, image backgrounds, and logos belong to the user and cannot be replaced; say so if asked.
+- If a request is genuinely ambiguous, ask one short question instead of guessing.
+- After applying changes, reply in the user's language with one or two short sentences summarizing what changed.`
+
+const EmptyArgsSchema = z.strictObject({})
+const ChatExportImageSchema = ExportImageSchema.omit({ outputPath: true }).extend({
+  download: z.boolean().default(true).describe('Trigger a browser download of the exported image (default true)'),
+})
+
+type ToolDef = {
+  name: BridgeTool
+  description: string
+  schema: z.ZodType
+  jsonSchema: Record<string, unknown>
 }
+
+const toJsonSchema = (schema: z.ZodType): Record<string, unknown> => {
+  const { $schema: _, ...rest } = z.toJSONSchema(schema) as Record<string, unknown>
+  return rest
+}
+
+const defineTool = (name: BridgeTool, description: string, schema: z.ZodType): ToolDef => ({
+  name,
+  description,
+  schema,
+  jsonSchema: toJsonSchema(schema),
+})
+
+export const CHAT_TOOLS: readonly ToolDef[] = [
+  defineTool(
+    'apply_design',
+    'Apply a partial change to the current design (screens, layout, ratio, panels, frame style, 3D angles, background, pattern, grain, scene, watermark, animation, overlays, locales). Returns the updated design.',
+    DesignPatchSchema,
+  ),
+  defineTool(
+    'get_design',
+    'Read the current Monkups design JSON (screens, layout, ratio, panels, background, overlays, locales).',
+    EmptyArgsSchema,
+  ),
+  defineTool(
+    'get_preview',
+    'Capture a PNG preview of the current canvas to visually inspect layout, text readability, overlap, and panel balance.',
+    EmptyArgsSchema,
+  ),
+  defineTool(
+    'list_templates',
+    'List built-in and saved custom templates with their id, name, source, ratio, screenCount, and deviceIds.',
+    EmptyArgsSchema,
+  ),
+  defineTool(
+    'apply_template',
+    'Apply a built-in or saved custom template by id while preserving the user screenshots.',
+    ApplyTemplateSchema,
+  ),
+  defineTool(
+    'list_brand_kits',
+    'List saved Brand Kits (palette, font, watermark, optional logo).',
+    EmptyArgsSchema,
+  ),
+  defineTool(
+    'apply_brand_kit',
+    'Apply a saved Brand Kit by id (gradient palette, font, watermark, and optional logo).',
+    ApplyBrandKitSchema,
+  ),
+  defineTool(
+    'list_projects',
+    'List locally saved projects with id, name, updatedAt, ratio, and screenCount.',
+    EmptyArgsSchema,
+  ),
+  defineTool('load_project', 'Load a locally saved project by id into the editor.', LoadProjectSchema),
+  defineTool(
+    'save_project',
+    'Save the current design to local browser storage (overwrites open project by default, or creates a new one with saveAsNew).',
+    SaveProjectSchema,
+  ),
+  defineTool(
+    'export_image',
+    'Render and download the current stage as PNG, JPEG, or WebP at 1x, 2x, or 3x scale.',
+    ChatExportImageSchema,
+  ),
+]
+
+const TOOL_BY_NAME = new Map<string, ToolDef>(CHAT_TOOLS.map((t) => [t.name, t]))
+
+const ANTHROPIC_TOOLS: Anthropic.Beta.BetaTool[] = CHAT_TOOLS.map((t) => ({
+  name: t.name,
+  description: t.description,
+  input_schema: t.jsonSchema as Anthropic.Beta.BetaTool.InputSchema,
+  ...(t.name === 'apply_design' ? { eager_input_streaming: true } : {}),
+}))
+
+const OPENAI_TOOLS = CHAT_TOOLS.map((t) => ({
+  type: 'function' as const,
+  function: { name: t.name, description: t.description, parameters: t.jsonSchema },
+}))
+
+const GEMINI_TOOLS = [
+  {
+    functionDeclarations: CHAT_TOOLS.map((t) => ({
+      name: t.name,
+      description: t.description,
+      parametersJsonSchema: t.jsonSchema,
+    })),
+  },
+]
 
 export type ChatClient = { beta: { messages: Pick<Anthropic['beta']['messages'], 'stream'> } }
 export type ApplyPatch = (patch: unknown) => Promise<unknown>
+export type BridgeCall = (tool: BridgeTool, args?: unknown) => Promise<unknown>
 type Design = () => Promise<unknown>
 
 // The key is the user's own, typed into this page; see the CSP in vite.config.ts for what limits its reach.
 export const createChatClient = (apiKey: string): ChatClient => new Anthropic({ apiKey, dangerouslyAllowBrowser: true })
 
-const applyViaBridge: ApplyPatch = (patch) => handleBridgeRequest({ id: 'chat', tool: 'apply_design', args: patch })
-const currentDesign: Design = () => handleBridgeRequest({ id: 'chat', tool: 'get_design' })
+const defaultBridgeCall: BridgeCall = (tool, args) => handleBridgeRequest({ id: 'chat', tool, args })
+const applyViaBridge: ApplyPatch = (patch) => defaultBridgeCall('apply_design', patch)
+const currentDesign: Design = () => defaultBridgeCall('get_design')
 
 const userTurn = async (text: string, design: Design) =>
   `${text}\n\n<current_design>${JSON.stringify(await design())}</current_design>`
 
-/** Validates and applies one tool call; the result goes back to the model either way. */
-async function runPatch(input: unknown, apply: ApplyPatch): Promise<{ content: string; isError: boolean }> {
-  const parsed = DesignPatchSchema.safeParse(input)
-  if (!parsed.success) return { content: z.prettifyError(parsed.error), isError: true }
+type ToolOutcome =
+  | { kind: 'text'; content: string; isError: boolean }
+  | { kind: 'image'; base64: string; mimeType: 'image/png' }
+
+/** Validates and executes one tool call; the result goes back to the model either way. */
+async function runTool(
+  name: string,
+  input: unknown,
+  apply: ApplyPatch,
+  design: Design,
+  bridge: BridgeCall,
+): Promise<ToolOutcome> {
+  const tool = TOOL_BY_NAME.get(name)
+  if (!tool) return { kind: 'text', content: `Unknown tool: ${name}`, isError: true }
+
+  const parsed = tool.schema.safeParse(input ?? {})
+  if (!parsed.success) return { kind: 'text', content: z.prettifyError(parsed.error), isError: true }
+
   try {
-    return { content: JSON.stringify(await apply(parsed.data)), isError: false }
+    if (tool.name === 'apply_design') {
+      return { kind: 'text', content: JSON.stringify(await apply(parsed.data)), isError: false }
+    }
+    if (tool.name === 'get_design') {
+      return { kind: 'text', content: JSON.stringify(await design()), isError: false }
+    }
+    if (tool.name === 'get_preview') {
+      const base64 = (await bridge('get_preview')) as string
+      return { kind: 'image', base64, mimeType: 'image/png' }
+    }
+    if (tool.name === 'export_image') {
+      const args = parsed.data as z.infer<typeof ChatExportImageSchema>
+      const result = (await bridge('export_image', args)) as ExportImageResult
+      return {
+        kind: 'text',
+        content: JSON.stringify({
+          filename: result.filename,
+          mimeType: result.mimeType,
+          width: result.width,
+          height: result.height,
+          bytes: result.bytes,
+          downloaded: args.download,
+        }),
+        isError: false,
+      }
+    }
+    return { kind: 'text', content: JSON.stringify(await bridge(tool.name, parsed.data)), isError: false }
   } catch (err) {
-    return { content: (err as Error).message, isError: true }
+    return { kind: 'text', content: (err as Error).message, isError: true }
   }
 }
 
@@ -75,7 +225,7 @@ const textOf = (content: Anthropic.Beta.BetaContentBlock[]) =>
     .trim()
 
 /**
- * Anthropic: sends one user message, runs the apply_design tool loop, and returns the assistant's reply.
+ * Anthropic: sends one user message, runs the tool loop, and returns the assistant's reply.
  * `history` is appended to in place (append-only, as preserved thinking requires).
  */
 export async function sendChatMessage(
@@ -85,6 +235,7 @@ export async function sendChatMessage(
   apply: ApplyPatch = applyViaBridge,
   design: Design = currentDesign,
   model: string = ANTHROPIC_MODEL,
+  bridge: BridgeCall = defaultBridgeCall,
 ): Promise<string> {
   history.push({ role: 'user', content: await userTurn(text, design) })
 
@@ -97,7 +248,7 @@ export async function sendChatMessage(
         betas: ['server-side-fallback-2026-07-01'],
         fallbacks: 'default',
         system: SYSTEM,
-        tools: [TOOL],
+        tools: ANTHROPIC_TOOLS,
         messages: history,
       })
       .finalMessage()
@@ -114,17 +265,37 @@ export async function sendChatMessage(
     const results: Anthropic.Beta.BetaToolResultBlockParam[] = []
     for (const block of message.content) {
       if (block.type !== 'tool_use') continue
-      const { content, isError } = await runPatch(block.input, apply)
-      results.push({ type: 'tool_result', tool_use_id: block.id, content, ...(isError && { is_error: true }) })
+      const outcome = await runTool(block.name, block.input, apply, design, bridge)
+      if (outcome.kind === 'image') {
+        results.push({
+          type: 'tool_result',
+          tool_use_id: block.id,
+          content: [
+            { type: 'image', source: { type: 'base64', media_type: outcome.mimeType, data: outcome.base64 } },
+            { type: 'text', text: 'Current stage preview PNG.' },
+          ],
+        })
+      } else {
+        results.push({
+          type: 'tool_result',
+          tool_use_id: block.id,
+          content: outcome.content,
+          ...(outcome.isError && { is_error: true }),
+        })
+      }
     }
     history.push({ role: 'user', content: results })
   }
   return TOO_MANY_ROUNDS
 }
 
+export type OpenAICompatContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'image_url'; image_url: { url: string } }
+
 /** OpenAI-style chat message, shared by OpenAI, OpenCode Zen, and OpenRouter /chat/completions. */
 export type OpenAICompatMessage =
-  | { role: 'user'; content: string }
+  | { role: 'user'; content: string | OpenAICompatContentPart[] }
   | {
       role: 'assistant'
       content: string | null
@@ -161,6 +332,7 @@ async function sendOpenAICompatibleMessage(
   apply: ApplyPatch = applyViaBridge,
   design: Design = currentDesign,
   fetchFn: typeof fetch = fetch,
+  bridge: BridgeCall = defaultBridgeCall,
 ): Promise<string> {
   history.push({ role: 'user', content: await userTurn(text, design) })
 
@@ -175,7 +347,7 @@ async function sendOpenAICompatibleMessage(
       body: JSON.stringify({
         model,
         messages: [{ role: 'system', content: SYSTEM }, ...history],
-        tools: [{ type: 'function', function: { name: TOOL_NAME, description: TOOL_DESCRIPTION, parameters: inputSchema } }],
+        tools: OPENAI_TOOLS,
       }),
     })
     if (!res.ok) throw await openAICompatError(res, endpoint.label)
@@ -192,6 +364,7 @@ async function sendOpenAICompatibleMessage(
     }
 
     history.push({ role: 'assistant', content: message.content ?? null, tool_calls: calls })
+    const previewImages: string[] = []
     for (const call of calls) {
       let input: unknown
       try {
@@ -200,8 +373,33 @@ async function sendOpenAICompatibleMessage(
         history.push({ role: 'tool', tool_call_id: call.id, content: 'Error: arguments were not valid JSON' })
         continue
       }
-      const { content, isError } = await runPatch(input, apply)
-      history.push({ role: 'tool', tool_call_id: call.id, content: isError ? `Error: ${content}` : content })
+      const outcome = await runTool(call.function.name, input, apply, design, bridge)
+      if (outcome.kind === 'image') {
+        previewImages.push(outcome.base64)
+        history.push({
+          role: 'tool',
+          tool_call_id: call.id,
+          content: JSON.stringify({ ok: true, note: 'Preview captured and attached in the following user image message.' }),
+        })
+      } else {
+        history.push({
+          role: 'tool',
+          tool_call_id: call.id,
+          content: outcome.isError ? `Error: ${outcome.content}` : outcome.content,
+        })
+      }
+    }
+    if (previewImages.length > 0) {
+      history.push({
+        role: 'user',
+        content: [
+          { type: 'text', text: 'Current canvas preview:' },
+          ...previewImages.map((base64) => ({
+            type: 'image_url' as const,
+            image_url: { url: `data:image/png;base64,${base64}` },
+          })),
+        ],
+      })
     }
   }
   return TOO_MANY_ROUNDS
@@ -215,6 +413,7 @@ export const sendOpenRouterMessage = (
   apply: ApplyPatch = applyViaBridge,
   design: Design = currentDesign,
   fetchFn: typeof fetch = fetch,
+  bridge: BridgeCall = defaultBridgeCall,
 ) =>
   sendOpenAICompatibleMessage(
     { url: OPENROUTER_URL, label: 'OpenRouter', extraHeaders: { 'X-Title': 'Monkups' } },
@@ -225,6 +424,7 @@ export const sendOpenRouterMessage = (
     apply,
     design,
     fetchFn,
+    bridge,
   )
 
 export const sendOpenAIMessage = (
@@ -235,6 +435,7 @@ export const sendOpenAIMessage = (
   apply: ApplyPatch = applyViaBridge,
   design: Design = currentDesign,
   fetchFn: typeof fetch = fetch,
+  bridge: BridgeCall = defaultBridgeCall,
 ) =>
   sendOpenAICompatibleMessage(
     { url: OPENAI_URL, label: 'OpenAI' },
@@ -245,6 +446,7 @@ export const sendOpenAIMessage = (
     apply,
     design,
     fetchFn,
+    bridge,
   )
 
 export const sendOpenCodeMessage = (
@@ -255,6 +457,7 @@ export const sendOpenCodeMessage = (
   apply: ApplyPatch = applyViaBridge,
   design: Design = currentDesign,
   fetchFn: typeof fetch = fetch,
+  bridge: BridgeCall = defaultBridgeCall,
 ) =>
   sendOpenAICompatibleMessage(
     { url: OPENCODE_URL, label: 'OpenCode' },
@@ -265,11 +468,13 @@ export const sendOpenCodeMessage = (
     apply,
     design,
     fetchFn,
+    bridge,
   )
 
 /** Google Gemini v1beta generateContent message format. */
 export type GeminiPart =
   | { text: string }
+  | { inlineData: { mimeType: string; data: string } }
   | { functionCall: { id?: string; name: string; args?: Record<string, unknown> } }
   | { functionResponse: { id?: string; name: string; response: Record<string, unknown> } }
 
@@ -303,7 +508,7 @@ const isGeminiText = (part: GeminiPart): part is { text: string } => 'text' in p
 
 /**
  * Gemini: calls the native v1beta generateContent endpoint (which supports browser CORS with x-goog-api-key)
- * and runs the apply_design function-calling loop. `history` is appended to in place.
+ * and runs the function-calling loop. `history` is appended to in place.
  */
 export async function sendGeminiMessage(
   apiKey: string,
@@ -313,6 +518,7 @@ export async function sendGeminiMessage(
   apply: ApplyPatch = applyViaBridge,
   design: Design = currentDesign,
   fetchFn: typeof fetch = fetch,
+  bridge: BridgeCall = defaultBridgeCall,
 ): Promise<string> {
   history.push({ role: 'user', parts: [{ text: await userTurn(text, design) }] })
 
@@ -326,17 +532,7 @@ export async function sendGeminiMessage(
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM }] },
         contents: history,
-        tools: [
-          {
-            functionDeclarations: [
-              {
-                name: TOOL_NAME,
-                description: TOOL_DESCRIPTION,
-                parametersJsonSchema: inputSchema,
-              },
-            ],
-          },
-        ],
+        tools: GEMINI_TOOLS,
       }),
     })
     if (!res.ok) throw await geminiError(res)
@@ -360,16 +556,20 @@ export async function sendGeminiMessage(
 
     history.push({ role: 'model', parts })
     const responses: GeminiPart[] = []
+    const previewParts: GeminiPart[] = []
     for (const { functionCall } of calls) {
-      const { content, isError } = await runPatch(functionCall.args ?? {}, apply)
+      const outcome = await runTool(functionCall.name, functionCall.args ?? {}, apply, design, bridge)
       let response: Record<string, unknown>
-      if (isError) {
-        response = { error: content }
+      if (outcome.kind === 'image') {
+        response = { result: 'Preview captured and attached as an image.' }
+        previewParts.push({ inlineData: { mimeType: outcome.mimeType, data: outcome.base64 } })
+      } else if (outcome.isError) {
+        response = { error: outcome.content }
       } else {
         try {
-          response = { result: JSON.parse(content) }
+          response = { result: JSON.parse(outcome.content) }
         } catch {
-          response = { result: content }
+          response = { result: outcome.content }
         }
       }
       responses.push({
@@ -380,7 +580,7 @@ export async function sendGeminiMessage(
         },
       })
     }
-    history.push({ role: 'user', parts: responses })
+    history.push({ role: 'user', parts: [...responses, ...previewParts] })
   }
   return TOO_MANY_ROUNDS
 }

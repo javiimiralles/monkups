@@ -33,6 +33,13 @@ describe('DesignPatchSchema', () => {
     expect(DesignPatchSchema.safeParse({ overlays: [twice, twice] }).success).toBe(false)
   })
 
+  it('accepts fonts from every category and rejects unknown font ids', () => {
+    for (const font of ['plus-jakarta-sans', 'playfair-display', 'bebas-neue', 'jetbrains-mono', 'caveat'] as const) {
+      expect(DesignPatchSchema.safeParse({ overlays: [{ kind: 'text', font }] }).success).toBe(true)
+    }
+    expect(DesignPatchSchema.safeParse({ overlays: [{ kind: 'text', font: 'comic-sans-fake' }] }).success).toBe(false)
+  })
+
   it('validates browserUrl and browserTitle length limits', () => {
     expect(
       DesignPatchSchema.safeParse({
@@ -188,6 +195,25 @@ describe('DesignPatchSchema', () => {
       expect(DesignPatchSchema.safeParse({ ratio }).success).toBe(true)
     }
     expect(DesignPatchSchema.safeParse({ ratio: 'unknown-ratio' }).success).toBe(false)
+  })
+
+  it('validates panoramic panels, locales, baseLocale, and overlay translations', () => {
+    expect(
+      DesignPatchSchema.safeParse({
+        panels: 3,
+        locales: ['es', 'fr-FR'],
+        baseLocale: 'en',
+        overlays: [{ kind: 'text', text: 'Track faster', translations: { es: 'Mide más rápido', 'fr-FR': 'Suivez plus vite' } }],
+      }).success,
+    ).toBe(true)
+
+    expect(DesignPatchSchema.safeParse({ panels: 0 }).success).toBe(false)
+    expect(DesignPatchSchema.safeParse({ panels: 11 }).success).toBe(false)
+    expect(DesignPatchSchema.safeParse({ panels: 2.5 }).success).toBe(false)
+    expect(DesignPatchSchema.safeParse({ locales: ['es', 'es'] }).success).toBe(false)
+    expect(DesignPatchSchema.safeParse({ locales: ['bad locale'] }).success).toBe(false)
+    expect(DesignPatchSchema.safeParse({ baseLocale: '../bad' }).success).toBe(false)
+    expect(DesignPatchSchema.safeParse({ overlays: [{ kind: 'text', translations: { 'bad/key': 'x' } }] }).success).toBe(false)
   })
 })
 
@@ -372,6 +398,36 @@ describe('applyDesignPatch', () => {
     expect(unchanged.background).toEqual(styled.background)
     expect(unchanged.pattern).toEqual(styled.pattern)
     expect(unchanged.grain).toBe(30)
+  })
+
+  it('applies and preserves panels, locales, baseLocale, and overlay translations', () => {
+    const out = applyDesignPatch(
+      design,
+      parse({
+        ratio: 'app-store-iphone',
+        panels: 3,
+        locales: ['es', 'de'],
+        baseLocale: 'en',
+        overlays: [
+          {
+            kind: 'text',
+            id: 'title',
+            text: 'Ship faster',
+            translations: { es: 'Lanza más rápido', de: 'Schneller liefern' },
+          },
+        ],
+      }),
+    )
+    expect(out.panels).toBe(3)
+    expect(out.locales).toEqual(['es', 'de'])
+    expect(out.baseLocale).toBe('en')
+    const title = out.overlays.find((o) => o.id === 'title')
+    expect(title?.kind === 'text' && title.translations).toEqual({ es: 'Lanza más rápido', de: 'Schneller liefern' })
+
+    const kept = applyDesignPatch(out, parse({ grain: 10 }))
+    expect(kept.panels).toBe(3)
+    expect(kept.locales).toEqual(['es', 'de'])
+    expect(kept.baseLocale).toBe('en')
   })
 })
 

@@ -3,7 +3,7 @@
  * The HMR listener is dev only (`import.meta.hot` is undefined in builds); the in-app design chat
  * (src/services/designChat.ts) also calls handleBridgeRequest, in dev and production.
  */
-import { applyCustomTemplate, type CustomTemplateRecord } from '../domain/brandKit'
+import { applyBrandKit, applyCustomTemplate, type BrandKitRecord, type CustomTemplateRecord } from '../domain/brandKit'
 import { DesignPatchSchema, applyDesignPatch, describeDesign } from '../domain/designPatch'
 import {
   TEMPLATES,
@@ -17,10 +17,16 @@ import {
 import type { RatioId } from '../domain/scene'
 import { exportFilename } from '../export/exportFilename'
 import { previewPng, renderImageBase64, saveBlob, thumbnailBlob } from '../export/exportImage'
-import { listCustomTemplates } from '../services/libraryDb'
+import { listBrandKits, listCustomTemplates } from '../services/libraryDb'
 import { getProject, listProjects, saveProject as putProject } from '../services/projectDb'
 import { toRecord, useEditor } from '../state/editorStore'
-import { ApplyTemplateSchema, ExportImageSchema, LoadProjectSchema, SaveProjectSchema } from './schemas'
+import {
+  ApplyBrandKitSchema,
+  ApplyTemplateSchema,
+  ExportImageSchema,
+  LoadProjectSchema,
+  SaveProjectSchema,
+} from './schemas'
 
 export type BridgeTool =
   | 'get_design'
@@ -28,6 +34,8 @@ export type BridgeTool =
   | 'get_preview'
   | 'list_templates'
   | 'apply_template'
+  | 'list_brand_kits'
+  | 'apply_brand_kit'
   | 'list_projects'
   | 'load_project'
   | 'save_project'
@@ -43,6 +51,15 @@ export type TemplateSummary = {
   ratio: RatioId
   screenCount: number
   deviceIds: string[]
+}
+
+export type BrandKitSummary = {
+  id: string
+  name: string
+  updatedAt: number
+  colors: { primary: string; secondary: string }
+  font: string
+  hasLogo: boolean
 }
 
 export type ProjectSummary = {
@@ -66,6 +83,7 @@ export type BridgeDeps = {
   getEditorState: () => ReturnType<typeof useEditor.getState>
   toRecord: typeof toRecord
   listCustomTemplates: typeof listCustomTemplates
+  listBrandKits: typeof listBrandKits
   listProjects: typeof listProjects
   getProject: typeof getProject
   putProject: typeof putProject
@@ -84,6 +102,7 @@ const defaultDeps: BridgeDeps = {
   getEditorState: () => useEditor.getState(),
   toRecord,
   listCustomTemplates,
+  listBrandKits,
   listProjects,
   getProject,
   putProject,
@@ -119,6 +138,14 @@ async function safeListCustomTemplates(deps: BridgeDeps): Promise<CustomTemplate
     return await deps.listCustomTemplates()
   } catch {
     // IndexedDB may be unavailable in restricted or headless test environments; built-in templates still work.
+    return []
+  }
+}
+
+async function safeListBrandKits(deps: BridgeDeps): Promise<BrandKitRecord[]> {
+  try {
+    return await deps.listBrandKits()
+  } catch {
     return []
   }
 }
@@ -212,6 +239,36 @@ async function applyTemplateHandler(args: unknown, deps: BridgeDeps) {
   }
 }
 
+async function listBrandKitsHandler(deps: BridgeDeps): Promise<BrandKitSummary[]> {
+  const kits = await safeListBrandKits(deps)
+  return kits.map((kit) => ({
+    id: kit.id,
+    name: kit.name,
+    updatedAt: kit.updatedAt,
+    colors: kit.colors,
+    font: kit.font,
+    hasLogo: Boolean(kit.logo),
+  }))
+}
+
+async function applyBrandKitHandler(args: unknown, deps: BridgeDeps) {
+  const { id } = ApplyBrandKitSchema.parse(args)
+  const kits = await safeListBrandKits(deps)
+  const kit = kits.find((k) => k.id === id)
+  if (!kit) throw new Error(`Brand kit not found: ${id}`)
+  const state = deps.getEditorState()
+  const logoUrl = kit.logo ? deps.createObjectURL(kit.logo.blob) : undefined
+  const next = applyBrandKit(pickSettings(state), kit, logoUrl)
+  state.set({
+    ...next,
+    ...sanitizeUiState(state, next),
+  })
+  return {
+    brandKit: { id: kit.id, name: kit.name },
+    design: design(deps),
+  }
+}
+
 async function listProjectsHandler(deps: BridgeDeps): Promise<ProjectSummary[]> {
   const records = sortProjects(await deps.listProjects())
   return records.map((record) => {
@@ -294,6 +351,10 @@ export async function handleBridgeRequest(
       return listTemplatesHandler(deps)
     case 'apply_template':
       return applyTemplateHandler(request.args, deps)
+    case 'list_brand_kits':
+      return listBrandKitsHandler(deps)
+    case 'apply_brand_kit':
+      return applyBrandKitHandler(request.args, deps)
     case 'list_projects':
       return listProjectsHandler(deps)
     case 'load_project':

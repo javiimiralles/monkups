@@ -11,7 +11,13 @@ import type { Plugin, ViteDevServer } from 'vite'
 import { DesignPatchSchema } from '../domain/designPatch.ts'
 import type { BridgeRequest, BridgeResponse, BridgeTool, ExportImageResult } from './bridge.ts'
 import { resolveSafeOutputPath } from './nodePaths.ts'
-import { ApplyTemplateSchema, ExportImageSchema, LoadProjectSchema, SaveProjectSchema } from './schemas.ts'
+import {
+  ApplyBrandKitSchema,
+  ApplyTemplateSchema,
+  ExportImageSchema,
+  LoadProjectSchema,
+  SaveProjectSchema,
+} from './schemas.ts'
 
 const DEFAULT_TIMEOUT_MS = 10_000
 const EXPORT_TIMEOUT_MS = 30_000
@@ -90,6 +96,23 @@ function createMcpServer(ask: ReturnType<typeof createBrowserLink>, rootDir: str
       inputSchema: ApplyTemplateSchema,
     },
     async (args) => json(await ask('apply_template', args)),
+  )
+  mcp.registerTool(
+    'list_brand_kits',
+    {
+      description:
+        'List saved Brand Kits (palette, font, watermark, optional logo). Call before apply_brand_kit.',
+    },
+    async () => json(await ask('list_brand_kits')),
+  )
+  mcp.registerTool(
+    'apply_brand_kit',
+    {
+      description:
+        'Apply a saved Brand Kit by id to the current design (updates background gradient, text/button fonts, watermark, and optional logo without disturbing screens). Returns brand kit metadata and the resulting design.',
+      inputSchema: ApplyBrandKitSchema,
+    },
+    async (args) => json(await ask('apply_brand_kit', args)),
   )
   mcp.registerTool(
     'list_projects',
