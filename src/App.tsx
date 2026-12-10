@@ -279,7 +279,7 @@ export function App() {
             onClick={() => setChat(!chatOpen)}
           >
             <HugeiconsIcon icon={BubbleChatIcon} size={18} aria-hidden="true" />
-            Chat
+            AI Assistant
           </button>
           <span className="topnav-sep" aria-hidden="true" />
           <div className="history-actions" role="group" aria-label="History">
