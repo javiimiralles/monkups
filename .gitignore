@@ -7,9 +7,12 @@ dist
 *.log
 
 # Local agent and tool state
-.claude/
 .atl/
+.impeccable/
 
 # Playwright
 test-results
 playwright-report
+
+# odd
+odd/

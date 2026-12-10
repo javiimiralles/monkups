@@ -20,7 +20,15 @@ colors:
   track: "#ececf3"
   placeholder: "#eceef4"
   focus: "#7a72ee"
+  accent: "#6e56d6"
+  accent-strong: "#5e46c9"
   accent-soft: "#eeedfd"
+  primary-from: "#4f63d6"
+  primary-mid: "#6e56d6"
+  primary-to: "#9d5093"
+  primary-hover-from: "#4355c9"
+  primary-hover-mid: "#5e46c9"
+  primary-hover-to: "#8c4084"
   lilac: "#dedafd"
   sky: "#d5eafb"
   mint: "#ddf3d9"
@@ -96,13 +104,15 @@ components:
   button-default-hover:
     backgroundColor: "{colors.hover}"
   button-primary:
-    backgroundColor: "{colors.ink}"
+    backgroundColor: "{colors.accent}"
+    gradient: "linear-gradient(135deg in oklab, {colors.primary-from}, {colors.primary-mid} 52%, {colors.primary-to})"
     textColor: "{colors.panel}"
     rounded: "{rounded.pill}"
     padding: "7px 20px"
     height: "36px"
   button-primary-hover:
-    backgroundColor: "{colors.ink-deep}"
+    backgroundColor: "{colors.accent-strong}"
+    gradient: "linear-gradient(135deg in oklab, {colors.primary-hover-from}, {colors.primary-hover-mid} 52%, {colors.primary-hover-to})"
   button-primary-disabled:
     backgroundColor: "{colors.disabled-fill}"
     textColor: "{colors.panel}"
@@ -116,18 +126,21 @@ components:
     rounded: "{rounded.pill}"
     padding: "3px"
   segment-active:
-    backgroundColor: "{colors.ink}"
+    backgroundColor: "{colors.accent}"
+    gradient: "linear-gradient(135deg in oklab, {colors.primary-from}, {colors.primary-mid} 52%, {colors.primary-to})"
     textColor: "{colors.panel}"
     rounded: "{rounded.pill}"
     padding: "4px 12px"
     height: "30px"
   tab-active:
-    backgroundColor: "{colors.ink}"
+    backgroundColor: "{colors.accent}"
+    gradient: "linear-gradient(135deg in oklab, {colors.primary-from}, {colors.primary-mid} 52%, {colors.primary-to})"
     textColor: "{colors.panel}"
     rounded: "{rounded.inset}"
     height: "50px"
   choice-active:
-    backgroundColor: "{colors.ink}"
+    backgroundColor: "{colors.accent}"
+    gradient: "linear-gradient(135deg in oklab, {colors.primary-from}, {colors.primary-mid} 52%, {colors.primary-to})"
     textColor: "{colors.panel}"
     rounded: "{rounded.pill}"
   input-field:
@@ -185,14 +198,14 @@ components:
 
 <!-- impeccable:design-map -->
 Name: Monkups
-Colors: primary: ink #18181b; secondary: focus #7a72ee; tertiary: lilac #dedafd; neutral: haze #e9ebfa; primary: ink-deep #000000; secondary: accent-soft #eeedfd; tertiary: sky #d5eafb (+24 more in the sidecar)
+Colors: primary: accent #6e56d6 (gradient #4f63d6 -> #6e56d6 -> #9d5093); secondary: focus #7a72ee; tertiary: lilac #dedafd; neutral: haze #e9ebfa, ink #18181b; secondary: accent-soft #eeedfd; tertiary: sky #d5eafb (+24 more in the sidecar)
 Fonts: Hanken Grotesk Variable (headline, title, brand, body, label, label-strong, micro)
 Spacing: xs 6px, sm 10px, md 14px, lg 18px, xl 24px
 Radius: pill 999px, card 28px, tray 26px, toolbar 24px, inset 22px, tile 18px, row 16px, field 14px, thumb 13px, swatch 12px, mark 10px
 North Star: "The Pastel Haze"
 Rules:
-- The Ink Means Chosen Rule. The active option in any selector is a solid ink fill with white text and weight 550.
-- The Violet Is Focus Rule. #7a72ee appears only for focus and stage selection.
+- The Violet-Indigo Means Chosen Rule. Primary actions and active options in selectors, tabs and toggles use the Pastel Haze violet-indigo accent gradient (#4f63d6 -> #6e56d6 -> #9d5093) with white text and weight 550.
+- The Violet Is Focus Rule. #7a72ee appears for keyboard focus rings and stage selection.
 - The Haze Holds The Color Rule. Saturated color lives in the background blushes and the four pastels.
 - The Light Heading Rule. Section headings are bigger and lighter than body text (17px/400, 26px/300), never bold, never uppercase.
 - The Shadow Not Line Rule. A surface is separated by shadow and tone.
@@ -200,7 +213,7 @@ Elevation:
 - Card: 0 1px 2px rgba(40,40,90,0.04), 0 18px 40px -24px rgba(60,56,140,0.28)
 - Mockup lift: 0 0 0 10px rgba(255,255,255,0.95), 0 0 0 11px rgba(120,116,200,0.14), 0 40px 70px -30px rgba(60,56,140,0.45)
 - Dialog: 0 40px 90px -30px rgba(40,36,110,0.5)
-- Ink lift: 0 4px 10px -4px rgba(24,24,27,0.5)
+- Accent lift: 0 4px 12px -4px rgba(84,72,198,0.52)
 - Preview hover: 0 0 0 2px #18181b, 0 16px 30px -18px rgba(60,56,140,0.5)
 Don't:
 - Don't separate surfaces with hairline borders; use shadow and tone.
@@ -210,7 +223,7 @@ Don't:
 - Don't use square corners or small radii on controls; controls are pills.
 - Don't use Guide Pink (#e53874) outside editor-only stage overlays.
 Do:
-- Do set every active choice in solid Ink (#18181b) with white weight-550 text, or as a white tile with a 1px ink border plus inset ink ring when it carries a thumbnail.
+- Do set primary actions and active choices in the violet-indigo accent gradient (#4f63d6 -> #6e56d6 -> #9d5093) with white weight-550 text, or as a white tile with an accent ring when it carries a thumbnail.
 - Do float chrome as white or Wash cards with the Card shadow on the pastel haze; never on a flat gray.
 - Do use Focus Violet (#7a72ee) for focus and stage selection only.
 - Do fill any amount or progress with the mint-to-sky gradient (#a7e4c4 to #8cc3f5) on the #ececf3 track.
