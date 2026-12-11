@@ -243,6 +243,7 @@ export function BrandKitsTab({ onClose }: Props) {
             <input
               ref={logoInputRef}
               type="file"
+              aria-label="Upload brand kit logo"
               accept={IMAGE_TYPES}
               hidden
               onChange={(e) => {

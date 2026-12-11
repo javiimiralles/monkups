@@ -61,7 +61,7 @@ async function labelSize(page: Page) {
 test.beforeEach(async ({ page }) => {
   // Rendering the stage (SwiftShader WebGL) at export scale takes seconds per file, and much longer under load.
   test.setTimeout(180_000)
-  await page.goto('/')
+  await page.goto('/app')
   await addScreens(page)
   await expect(page.locator('.stage img').first()).toBeVisible()
 })

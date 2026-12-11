@@ -13,19 +13,17 @@ import {
   Undo02Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { useEffect, useRef, useState } from 'react'
-import { BatchExportModal } from './components/BatchExportModal'
-import { ChatPanel } from './components/ChatPanel'
-import { Library, confirmDiscard, type LibraryTab } from './components/Library'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import type { LibraryTab } from './components/Library'
 import { Sidebar } from './components/Sidebar'
 import { Stage } from './components/Stage'
 import { effectiveDuration } from './domain/animation'
 import { canvasSize, frameSize, ratioDisplayLabel } from './domain/scene'
-import { EXPORT_SCALES, copyImage, downloadImage, exportImageSet, isImageSet } from './export/exportImage'
 import { startAutosave } from './services/autosave'
 import { readChatOpen, storeChatOpen } from './services/chatProviders'
 import {
   MAX_SCREENS,
+  hasUnsavedDesign,
   hasVideoMedia,
   isSupportedScreenFile,
   isVideoFormat,
@@ -34,6 +32,16 @@ import {
   useEditor,
   type ExportFormat,
 } from './state/editorStore'
+
+const BatchExportModal = lazy(() => import('./components/BatchExportModal').then((m) => ({ default: m.BatchExportModal })))
+const ChatPanel = lazy(() => import('./components/ChatPanel').then((m) => ({ default: m.ChatPanel })))
+const Library = lazy(() => import('./components/Library').then((m) => ({ default: m.Library })))
+
+const EXPORT_SCALES = [1, 2, 3] as const
+
+const confirmDiscard = () =>
+  !hasUnsavedDesign(useEditor.getState()) ||
+  window.confirm('Discard the current design? Unsaved changes will be lost.')
 
 const FORMATS: { id: ExportFormat; label: string }[] = [
   { id: 'png', label: 'PNG' },
@@ -81,9 +89,11 @@ export function App() {
   const [library, setLibrary] = useState<LibraryTab | null>(null)
   const [batchOpen, setBatchOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(readChatOpen)
+  const [chatMounted, setChatMounted] = useState(readChatOpen)
   const [dragging, setDragging] = useState(false)
 
   const setChat = (next: boolean) => {
+    if (next) setChatMounted(true)
     setChatOpen(next)
     storeChatOpen(next)
   }
@@ -194,6 +204,7 @@ export function App() {
 
   const exportCurrent = async (node: HTMLElement) => {
     if (!isVideoFormat(exportFormat)) {
+      const { downloadImage, exportImageSet, isImageSet } = await import('./export/exportImage')
       if (!isImageSet({ panels, locales })) return downloadImage(node, exportFormat, exportScale, project?.name)
       await exportImageSet(node, exportFormat, exportScale, project?.name)
       return
@@ -248,12 +259,14 @@ export function App() {
       }}
     >
       <header className="topbar">
-        <span className="brand">
-          <img className="brand-icon" src="/favicon.svg" alt="" />
-          Monkups
+        <div className="brand-wrap">
+          <a className="brand" href="/">
+            <img className="brand-icon" src="/favicon.svg" alt="" width={40} height={40} />
+            Monkups
+          </a>
           {project && <span className="project">{project.name}</span>}
-        </span>
-        <nav className="topnav">
+        </div>
+        <nav className="topnav" aria-label="Editor tools">
           <button className="ghost" onClick={() => confirmDiscard() && newProject()}>
             <HugeiconsIcon icon={FileAddIcon} size={18} aria-hidden="true" />
             New
@@ -316,7 +329,7 @@ export function App() {
             // A panoramic set is several images; the clipboard holds one, so Copy waits for a single panel.
             disabled={locked || panels > 1}
             title={panels > 1 ? 'Copy works with a single panel; Export saves every panel as a ZIP' : undefined}
-            onClick={() => run('Copy', (n) => copyImage(n, exportScale))}
+            onClick={() => run('Copy', async (n) => (await import('./export/exportImage')).copyImage(n, exportScale))}
           >
             <HugeiconsIcon icon={Copy01Icon} size={16} aria-hidden="true" />
             Copy
@@ -381,8 +394,13 @@ export function App() {
           </div>
         </div>
       </header>
-      <ChatPanel open={chatOpen} onCollapse={() => setChat(false)} />
+      {chatMounted && (
+        <Suspense fallback={null}>
+          <ChatPanel open={chatOpen} onCollapse={() => setChat(false)} />
+        </Suspense>
+      )}
       <main className="wall">
+        <h1 className="sr-only">Monkups Device Mockup Editor</h1>
         <Stage ref={stageRef} />
         <p className="wall-label" aria-live="polite">
           {label.map((part) => (
@@ -393,13 +411,19 @@ export function App() {
         </p>
       </main>
       <Sidebar />
-      {library && <Library tab={library} stageRef={stageRef} onClose={() => setLibrary(null)} />}
+      {library && (
+        <Suspense fallback={null}>
+          <Library tab={library} stageRef={stageRef} onClose={() => setLibrary(null)} />
+        </Suspense>
+      )}
       {batchOpen && (
-        <BatchExportModal
-          stageRef={stageRef}
-          onClose={() => setBatchOpen(false)}
-          onComplete={(summary) => setStatus(summary)}
-        />
+        <Suspense fallback={null}>
+          <BatchExportModal
+            stageRef={stageRef}
+            onClose={() => setBatchOpen(false)}
+            onComplete={(summary) => setStatus(summary)}
+          />
+        </Suspense>
       )}
     </div>
   )

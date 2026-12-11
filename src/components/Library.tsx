@@ -190,6 +190,7 @@ export function Library({ tab: initialTab, stageRef, onClose }: Props) {
               <input
                 ref={importInputRef}
                 type="file"
+                aria-label="Import project archive"
                 accept=".json,.monkups.json,application/json"
                 hidden
                 onChange={importArchive}

@@ -3,12 +3,632 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <title>Monkups: Free Browser Mockup Generator for Screenshots &amp; Videos</title>
+    <meta
+      name="description"
+      content="Turn app screenshots or screen recordings into device mockups in your browser. 2D and 3D frames, backgrounds, brand kits; export PNG, JPEG, WebP, MP4, WebM, GIF or batch ZIP."
+    />
+    <link rel="canonical" href="https://monkups.amplify.app/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/favicon.svg" />
-    <title>Monkups</title>
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Monkups" />
+    <meta property="og:title" content="Monkups: Free Browser Mockup Generator for Screenshots &amp; Videos" />
+    <meta
+      property="og:description"
+      content="Turn app screenshots or screen recordings into device mockups in your browser. 2D and 3D frames, backgrounds, brand kits; export PNG, JPEG, WebP, MP4, WebM, GIF or batch ZIP."
+    />
+    <meta property="og:url" content="https://monkups.amplify.app/" />
+    <meta property="og:image" content="https://monkups.amplify.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Monkups browser device mockup generator for screenshots and screen recordings" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Monkups: Free Browser Mockup Generator for Screenshots &amp; Videos" />
+    <meta
+      name="twitter:description"
+      content="Create 2D and 3D device mockups from screenshots or screen recordings in your browser. No backend, no accounts, no tracking."
+    />
+    <meta name="twitter:image" content="https://monkups.amplify.app/og-image.png" />
+    <meta name="twitter:image:alt" content="Monkups browser device mockup generator for screenshots and screen recordings" />
+
+    <link rel="stylesheet" href="/src/pages/site.css" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://monkups.amplify.app/#website",
+            "url": "https://monkups.amplify.app/",
+            "name": "Monkups",
+            "inLanguage": "en"
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://monkups.amplify.app/#app",
+            "name": "Monkups",
+            "url": "https://monkups.amplify.app/app",
+            "description": "Turn a screenshot or screen recording into a finished mockup in seconds, right in your browser. 2D and 3D device frames, backgrounds, overlays, annotations, brand kits and animations, exported as PNG, JPEG, WebP, MP4, WebM, GIF or batch ZIP packs.",
+            "applicationCategory": "DesignApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires JavaScript and WebGL",
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "license": "https://github.com/javiimiralles/monkups/blob/master/LICENSE",
+            "codeRepository": "https://github.com/javiimiralles/monkups",
+            "sameAs": ["https://github.com/javiimiralles/monkups"],
+            "author": {
+              "@type": "Person",
+              "name": "Javier Miralles",
+              "url": "https://github.com/javiimiralles"
+            },
+            "featureList": [
+              "2D and Three.js 3D device frames (iPhone, Android, iPad, MacBook, Safari, Chrome, macOS, Windows)",
+              "Video and built-in screen recording mockups with start/end trim",
+              "PNG, JPEG and WebP export up to 3x (4K), plus MP4, WebM and GIF",
+              "Batch ZIP export, panoramic multi-panel sets and localized App Store screenshot packs",
+              "Local templates, brand kits, 42 bundled fonts and IndexedDB draft autosave",
+              "100% browser-only with no backend, no accounts and no tracking"
+            ],
+            "isPartOf": { "@id": "https://monkups.amplify.app/#website" }
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Is Monkups really free and watermark-free?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Monkups is free, open source under the MIT license, and never adds forced watermarks. You can optionally add your own brand watermark or logo in the editor."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Are my screenshots or screen recordings uploaded to a server?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. Monkups has no backend, no user accounts, and no analytics. Your media, drafts, templates, brand kits, and projects stay in your browser using IndexedDB. The only optional external requests are Unsplash background searches and the bring-your-own-key AI Assistant if you choose to configure them."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Which export formats and resolutions are supported?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Monkups exports static mockups as PNG, JPEG, and WebP at 1x, 2x, or 3x (up to 4K), copies directly to the clipboard, packs multiple aspect ratios or localized App Store panels into a ZIP file, and exports animated or video mockups as MP4, WebM, and GIF."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does Monkups work with screen recordings and 3D devices?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. You can drop video files or record your screen directly inside Monkups, trim start and end points, place them inside 2D frames or Three.js 3D phones and laptops with custom camera angles and animations, and export frame-synced MP4, WebM, or GIF files."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+  <body class="landing">
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <svg class="icon-sprite" aria-hidden="true" focusable="false">
+      <defs>
+        <symbol id="hi-arrow-right" viewBox="0 0 24 24" fill="none">
+          <path d="M9.00005 6C9.00005 6 15 10.4189 15 12C15 13.5812 9 18 9 18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+        </symbol>
+        <symbol id="hi-github" viewBox="0 0 24 24" fill="none">
+          <path d="M10 20.5675C6.57143 21.7248 3.71429 20.5675 2 17" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M10 22V18.7579C10 18.1596 10.1839 17.6396 10.4804 17.1699C10.6838 16.8476 10.5445 16.3904 10.1771 16.2894C7.13394 15.4528 5 14.1077 5 9.64606C5 8.48611 5.38005 7.39556 6.04811 6.4464C6.21437 6.21018 6.29749 6.09208 6.31748 5.9851C6.33746 5.87813 6.30272 5.73852 6.23322 5.45932C5.95038 4.32292 5.96871 3.11619 6.39322 2.02823C6.39322 2.02823 7.27042 1.74242 9.26698 2.98969C9.72282 3.27447 9.95075 3.41686 10.1515 3.44871C10.3522 3.48056 10.6206 3.41384 11.1573 3.28041C11.8913 3.09795 12.6476 3 13.5 3C14.3524 3 15.1087 3.09795 15.8427 3.28041C16.3794 3.41384 16.6478 3.48056 16.8485 3.44871C17.0493 3.41686 17.2772 3.27447 17.733 2.98969C19.7296 1.74242 20.6068 2.02823 20.6068 2.02823C21.0313 3.11619 21.0496 4.32292 20.7668 5.45932C20.6973 5.73852 20.6625 5.87813 20.6825 5.9851C20.7025 6.09207 20.7856 6.21019 20.9519 6.4464C21.6199 7.39556 22 8.48611 22 9.64606C22 14.1077 19.8661 15.4528 16.8229 16.2894C16.4555 16.3904 16.3162 16.8476 16.5196 17.1699C16.8161 17.6396 17 18.1596 17 18.7579V22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+        </symbol>
+        <symbol id="hi-copy" viewBox="0 0 24 24" fill="none">
+          <path d="M7.5 14.5C7.5 11.2002 7.5 9.55025 8.52513 8.52513C9.55025 7.5 11.2002 7.5 14.5 7.5C17.7998 7.5 19.4497 7.5 20.4749 8.52513C21.5 9.55025 21.5 11.2002 21.5 14.5C21.5 17.7998 21.5 19.4497 20.4749 20.4749C19.4497 21.5 17.7998 21.5 14.5 21.5C11.2002 21.5 9.55025 21.5 8.52513 20.4749C7.5 19.4497 7.5 17.7998 7.5 14.5Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M7.5 16.5C6.10355 16.5 5.40533 16.5 4.84402 16.3036C3.83866 15.9518 3.0482 15.1613 2.69641 14.156C2.5 13.5947 2.5 12.8964 2.5 11.5V9.5C2.5 6.20017 2.5 4.55025 3.52513 3.52513C4.55025 2.5 6.20017 2.5 9.5 2.5H11.5C12.8964 2.5 13.5947 2.5 14.156 2.69641C15.1613 3.0482 15.9518 3.83866 16.3036 4.84402C16.5 5.40533 16.5 6.10355 16.5 7.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+        </symbol>
+        <symbol id="hi-magic" viewBox="0 0 24 24" fill="none">
+          <path d="M13.9258 12.7775L11.7775 10.6292C11.4847 10.3364 11.3383 10.19 11.1803 10.1117C10.8798 9.96277 10.527 9.96277 10.2264 10.1117C10.0685 10.19 9.92207 10.3364 9.62923 10.6292C9.33638 10.9221 9.18996 11.0685 9.11169 11.2264C8.96277 11.527 8.96277 11.8798 9.11169 12.1803C9.18996 12.3383 9.33638 12.4847 9.62923 12.7775L11.7775 14.9258M13.9258 12.7775L20.3708 19.2225C20.6636 19.5153 20.81 19.6617 20.8883 19.8197C21.0372 20.1202 21.0372 20.473 20.8883 20.7736C20.81 20.9315 20.6636 21.0779 20.3708 21.3708C20.0779 21.6636 19.9315 21.81 19.7736 21.8883C19.473 22.0372 19.1202 22.0372 18.8197 21.8883C18.6617 21.81 18.5153 21.6636 18.2225 21.3708L11.7775 14.9258M13.9258 12.7775L11.7775 14.9258" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M17 2L17.2948 2.7966C17.6813 3.84117 17.8746 4.36345 18.2556 4.74445C18.6366 5.12545 19.1588 5.31871 20.2034 5.70523L21 6L20.2034 6.29477C19.1588 6.68129 18.6366 6.87456 18.2556 7.25555C17.8746 7.63655 17.6813 8.15883 17.2948 9.2034L17 10L16.7052 9.2034C16.3187 8.15884 16.1254 7.63655 15.7444 7.25555C15.3634 6.87455 14.8412 6.68129 13.7966 6.29477L13 6L13.7966 5.70523C14.8412 5.31871 15.3634 5.12545 15.7444 4.74445C16.1254 4.36345 16.3187 3.84117 16.7052 2.7966L17 2Z" stroke="currentColor" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M6 4L6.22108 4.59745C6.51097 5.38087 6.65592 5.77259 6.94167 6.05834C7.22741 6.34408 7.61913 6.48903 8.40255 6.77892L9 7L8.40255 7.22108C7.61913 7.51097 7.22741 7.65592 6.94166 7.94167C6.65592 8.22741 6.51097 8.61913 6.22108 9.40255L6 10L5.77892 9.40255C5.48903 8.61913 5.34408 8.22741 5.05833 7.94167C4.77259 7.65592 4.38087 7.51097 3.59745 7.22108L3 7L3.59745 6.77892C4.38087 6.48903 4.77259 6.34408 5.05833 6.05833C5.34408 5.77259 5.48903 5.38087 5.77892 4.59745L6 4Z" stroke="currentColor" stroke-linejoin="round" stroke-width="1.5" />
+        </symbol>
+        <symbol id="hi-download" viewBox="0 0 24 24" fill="none">
+          <path d="M2.99969 17.0002C2.99969 17.9302 2.99969 18.3952 3.10192 18.7767C3.37932 19.8119 4.18796 20.6206 5.22324 20.898C5.60474 21.0002 6.06972 21.0002 6.99969 21.0002L16.9997 21.0002C17.9297 21.0002 18.3947 21.0002 18.7762 20.898C19.8114 20.6206 20.6201 19.8119 20.8975 18.7767C20.9997 18.3952 20.9997 17.9302 20.9997 17.0002" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M16.4998 11.5002C16.4998 11.5002 13.1856 16.0002 11.9997 16.0002C10.8139 16.0002 7.49976 11.5002 7.49976 11.5002M11.9997 15.0002V3.00016" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+        </symbol>
+        <symbol id="hi-3d" viewBox="0 0 24 24" fill="none">
+          <path d="M12 11.5C12.4955 11.5 12.9562 11.3015 13.8775 10.9045L14.5423 10.618C16.1808 9.91202 17 9.55902 17 9C17 8.44098 16.1808 8.08798 14.5423 7.38197L13.8775 7.09549C12.9562 6.6985 12.4955 6.5 12 6.5C11.5045 6.5 11.0438 6.6985 10.1225 7.09549L9.45768 7.38197C7.81923 8.08798 7 8.44098 7 9C7 9.55902 7.81923 9.91202 9.45768 10.618L10.1225 10.9045C11.0438 11.3015 11.5045 11.5 12 11.5ZM12 11.5V17.5" stroke="currentColor" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M17 9V15C17 15.559 16.1808 15.912 14.5423 16.618L13.8775 16.9045C12.9562 17.3015 12.4955 17.5 12 17.5C11.5045 17.5 11.0438 17.3015 10.1225 16.9045L9.45768 16.618C7.81923 15.912 7 15.559 7 15V9" stroke="currentColor" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M9.14426 2.5C6.48724 2.56075 4.93529 2.81456 3.87493 3.87493C2.81456 4.93529 2.56075 6.48724 2.5 9.14426M14.8557 2.5C17.5128 2.56075 19.0647 2.81456 20.1251 3.87493C21.1854 4.93529 21.4392 6.48724 21.5 9.14426M14.8557 21.5C17.5128 21.4392 19.0647 21.1854 20.1251 20.1251C21.1854 19.0647 21.4392 17.5128 21.5 14.8557M9.14426 21.5C6.48724 21.4392 4.93529 21.1854 3.87493 20.1251C2.81456 19.0647 2.56075 17.5128 2.5 14.8557" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+        </symbol>
+        <symbol id="hi-phone" viewBox="0 0 24 24" fill="none">
+          <path d="M13.5 2H10.5C8.14298 2 6.96447 2 6.23223 2.73223C5.5 3.46447 5.5 4.64298 5.5 7V17C5.5 19.357 5.5 20.5355 6.23223 21.2678C6.96447 22 8.14298 22 10.5 22H13.5C15.857 22 17.0355 22 17.7678 21.2678C18.5 20.5355 18.5 19.357 18.5 17V7C18.5 4.64298 18.5 3.46447 17.7678 2.73223C17.0355 2 15.857 2 13.5 2Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M12.125 19H12M12.25 19C12.25 19.1381 12.1381 19.25 12 19.25C11.8619 19.25 11.75 19.1381 11.75 19C11.75 18.8619 11.8619 18.75 12 18.75C12.1381 18.75 12.25 18.8619 12.25 19Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+        </symbol>
+        <symbol id="hi-laptop" viewBox="0 0 24 24" fill="none">
+          <path d="M20.4999 16.5V8.5C20.4999 6.14298 20.4999 4.96447 19.7676 4.23223C19.0354 3.5 17.8569 3.5 15.4999 3.5H8.49988C6.14286 3.5 4.96434 3.5 4.23211 4.23223C3.49988 4.96447 3.49988 6.14298 3.49988 8.5V16.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M21.9841 20.5H2.01567C1.63273 20.5 1.38367 20.1088 1.55493 19.7764L3.49988 16.5H20.4999L22.4448 19.7764C22.6161 20.1088 22.367 20.5 21.9841 20.5Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+        </symbol>
+        <symbol id="hi-video" viewBox="0 0 24 24" fill="none">
+          <path d="M2 11C2 7.70017 2 6.05025 3.02513 5.02513C4.05025 4 5.70017 4 9 4H10C13.2998 4 14.9497 4 15.9749 5.02513C17 6.05025 17 7.70017 17 11V13C17 16.2998 17 17.9497 15.9749 18.9749C14.9497 20 13.2998 20 10 20H9C5.70017 20 4.05025 20 3.02513 18.9749C2 17.9497 2 16.2998 2 13V11Z" stroke="currentColor" stroke-width="1.5" />
+          <path d="M17 8.90585L17.1259 8.80196C19.2417 7.05623 20.2996 6.18336 21.1498 6.60482C22 7.02628 22 8.42355 22 11.2181V12.7819C22 15.5765 22 16.9737 21.1498 17.3952C20.2996 17.8166 19.2417 16.9438 17.1259 15.198L17 15.0941" stroke="currentColor" stroke-linecap="round" stroke-width="1.5" />
+          <circle cx="11.5" cy="9.5" r="1.5" stroke="currentColor" stroke-width="1.5" />
+        </symbol>
+        <symbol id="hi-grid" viewBox="0 0 24 24" fill="none">
+          <path d="M20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M21.5 12L2.5 12" stroke="currentColor" stroke-linecap="round" stroke-width="1.5" />
+          <path d="M12 2.5L12 21.5" stroke="currentColor" stroke-linecap="round" stroke-width="1.5" />
+        </symbol>
+        <symbol id="hi-colors" viewBox="0 0 24 24" fill="none">
+          <path d="M17.5798 9.71016C17.0765 9.57314 16.5468 9.5 16 9.5C13.4668 9.5 11.3002 11.0699 10.4202 13.2898M17.5798 9.71016C20.1271 10.4036 22 12.7331 22 15.5C22 18.8137 19.3137 21.5 16 21.5C14.4633 21.5 13.0615 20.9223 12 19.9722M17.5798 9.71016C17.851 9.02618 18 8.2805 18 7.5C18 4.18629 15.3137 1.5 12 1.5C8.68629 1.5 6 4.18629 6 7.5C6 8.2805 6.14903 9.02618 6.42018 9.71016M10.4202 13.2898C10.149 13.9738 10 14.7195 10 15.5C10 17.277 10.7725 18.8736 12 19.9722M10.4202 13.2898C8.59146 12.792 7.11029 11.451 6.42018 9.71016M6.42018 9.71016C3.87294 10.4036 2 12.7331 2 15.5C2 18.8137 4.68629 21.5 8 21.5C9.53671 21.5 10.9385 20.9223 12 19.9722" stroke="currentColor" stroke-linecap="round" stroke-width="1.5" />
+        </symbol>
+        <symbol id="hi-text" viewBox="0 0 24 24" fill="none">
+          <path d="M15 21.001H9" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M12 3.00001V21.0008M12 3.00001C13.3874 3.00001 15.1695 3.03055 16.5884 3.17649C17.1885 3.2382 17.4886 3.26906 17.7541 3.37791C18.3066 3.60429 18.7518 4.10063 18.9194 4.67681C19 4.95382 19 5.26992 19 5.90215M12 3.00001C10.6126 3.00001 8.83047 3.03055 7.41161 3.17649C6.8115 3.2382 6.51144 3.26906 6.24586 3.37791C5.69344 3.60429 5.24816 4.10063 5.08057 4.67681C5 4.95382 5 5.26992 5 5.90215" stroke="currentColor" stroke-linecap="round" stroke-width="1.5" />
+        </symbol>
+        <symbol id="hi-layers" viewBox="0 0 24 24" fill="none">
+          <path d="M8.64298 3.14559L6.93816 3.93362C4.31272 5.14719 3 5.75397 3 6.75C3 7.74603 4.31272 8.35281 6.93817 9.56638L8.64298 10.3544C10.2952 11.1181 11.1214 11.5 12 11.5C12.8786 11.5 13.7048 11.1181 15.357 10.3544L17.0618 9.56638C19.6873 8.35281 21 7.74603 21 6.75C21 5.75397 19.6873 5.14719 17.0618 3.93362L15.357 3.14559C13.7048 2.38186 12.8786 2 12 2C11.1214 2 10.2952 2.38186 8.64298 3.14559Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M20.788 11.0972C20.9293 11.2959 21 11.5031 21 11.7309C21 12.7127 19.6873 13.3109 17.0618 14.5072L15.357 15.284C13.7048 16.0368 12.8786 16.4133 12 16.4133C11.1214 16.4133 10.2952 16.0368 8.64298 15.284L6.93817 14.5072C4.31272 13.3109 3 12.7127 3 11.7309C3 11.5031 3.07067 11.2959 3.212 11.0972" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M20.3767 16.2661C20.7922 16.5971 21 16.927 21 17.3176C21 18.2995 19.6873 18.8976 17.0618 20.0939L15.357 20.8707C13.7048 21.6236 12.8786 22 12 22C11.1214 22 10.2952 21.6236 8.64298 20.8707L6.93817 20.0939C4.31272 18.8976 3 18.2995 3 17.3176C3 16.927 3.20778 16.5971 3.62334 16.2661" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+        </symbol>
+        <symbol id="hi-image" viewBox="0 0 24 24" fill="none">
+          <circle cx="7.5" cy="7.5" r="1.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12Z" stroke="currentColor" stroke-width="1.5" />
+          <path d="M5 21C9.37246 15.775 14.2741 8.88406 21.4975 13.5424" stroke="currentColor" stroke-width="1.5" />
+        </symbol>
+        <symbol id="hi-zip" viewBox="0 0 24 24" fill="none">
+          <path d="M16 6.49446C18.8284 6.49446 20.2426 6.49446 21.1213 7.37314C22 8.25182 22 9.66603 22 12.4945V14.5C22 17.3284 22 18.7426 21.1213 19.6213C20.2426 20.5 18.8284 20.5 16 20.5H8C5.17157 20.5 3.75736 20.5 2.87868 19.6213C2 18.7426 2 17.3284 2 14.5V8.99183C2 6.65409 2 5.48521 2.61604 4.67881C2.7778 4.46706 2.96706 4.2778 3.17881 4.11604C3.98521 3.5 5.15409 3.5 7.49183 3.5C8.16633 3.5 8.50358 3.5 8.81392 3.60442C8.8976 3.63257 8.97932 3.66623 9.05854 3.70518C9.35239 3.84965 9.59179 4.08719 10.0706 4.56227L11.1259 5.62211C11.5572 6.0553 11.7729 6.27189 11.8864 6.5469C12 6.8219 12 7.12755 12 7.73886V14.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M10 14.5H14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M10 10.5H14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+        </symbol>
+        <symbol id="hi-film" viewBox="0 0 24 24" fill="none">
+          <path d="M2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12Z" stroke="currentColor" stroke-width="1.5" />
+          <path d="M2.5 7H21.5" stroke="currentColor" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M2.5 17H21.5" stroke="currentColor" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M12 17L12 7" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M8 7L8 3M16 7L16 3" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M8 21L8 17M16 21L16 17" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+        </symbol>
+        <symbol id="hi-shield" viewBox="0 0 24 24" fill="none">
+          <path d="M18.7088 3.49534C16.8165 2.55382 14.5009 2 12 2C9.4991 2 7.1835 2.55382 5.29116 3.49534C4.36318 3.95706 3.89919 4.18792 3.4496 4.91378C3 5.63965 3 6.34248 3 7.74814V11.2371C3 16.9205 7.54236 20.0804 10.173 21.4338C10.9067 21.8113 11.2735 22 12 22C12.7265 22 13.0933 21.8113 13.8269 21.4338C16.4576 20.0804 21 16.9205 21 11.2371L21 7.74814C21 6.34249 21 5.63966 20.5504 4.91378C20.1008 4.18791 19.6368 3.95706 18.7088 3.49534Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+        </symbol>
+        <symbol id="hi-offline" viewBox="0 0 24 24" fill="none">
+          <path d="M8.5 14.5C9.62137 13.3944 10.9643 12.887 12.5 13.0212" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M18.5 11.5C17.0073 10.1794 15.2848 9.27433 13.5 9.00012" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M5.5 11.4999C6.59299 10.5891 7.778 9.91296 9 9.49989" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M22 8.49989C18.0717 5.18273 13.7362 3.92879 9.5 4.73808" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M2 8.5C3.22409 7.46632 4.5 6.5 5.5 6" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <circle cx="12" cy="18" r="1.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M2 2L22 22" stroke="currentColor" stroke-linecap="round" stroke-width="1.5" />
+        </symbol>
+        <symbol id="hi-code" viewBox="0 0 24 24" fill="none">
+          <path d="M17 8L18.8398 9.85008C19.6133 10.6279 20 11.0168 20 11.5C20 11.9832 19.6133 12.3721 18.8398 13.1499L17 15" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M7 8L5.16019 9.85008C4.38673 10.6279 4 11.0168 4 11.5C4 11.9832 4.38673 12.3721 5.16019 13.1499L7 15" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M14.5 4L9.5 20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+        </symbol>
+        <symbol id="hi-check" viewBox="0 0 24 24" fill="none">
+          <path d="M22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12Z" stroke="currentColor" stroke-width="1.5" />
+          <path d="M8 12.5L10.5 15L16 9" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+        </symbol>
+        <symbol id="hi-sparkles" viewBox="0 0 24 24" fill="none">
+          <path d="M15 2L15.5387 4.39157C15.9957 6.42015 17.5798 8.00431 19.6084 8.46127L22 9L19.6084 9.53873C17.5798 9.99569 15.9957 11.5798 15.5387 13.6084L15 16L14.4613 13.6084C14.0043 11.5798 12.4202 9.99569 10.3916 9.53873L8 9L10.3916 8.46127C12.4201 8.00431 14.0043 6.42015 14.4613 4.39158L15 2Z" stroke="currentColor" stroke-linejoin="round" stroke-width="1.5" />
+          <path d="M7 12L7.38481 13.7083C7.71121 15.1572 8.84275 16.2888 10.2917 16.6152L12 17L10.2917 17.3848C8.84275 17.7112 7.71121 18.8427 7.38481 20.2917L7 22L6.61519 20.2917C6.28879 18.8427 5.15725 17.7112 3.70827 17.3848L2 17L3.70827 16.6152C5.15725 16.2888 6.28879 15.1573 6.61519 13.7083L7 12Z" stroke="currentColor" stroke-linejoin="round" stroke-width="1.5" />
+        </symbol>
+      </defs>
+    </svg>
+
+    <header class="site-header">
+      <div class="shell header-bar">
+        <a class="brand-link" href="/">
+          <img class="brand-icon" src="/favicon.svg" alt="" width="36" height="36" />
+          <span>Monkups</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary">
+          <ul>
+            <li><a href="/" aria-current="page">Overview</a></li>
+            <li><a href="/about">About</a></li>
+            <li><a href="/privacy">Privacy</a></li>
+            <li>
+              <a href="https://github.com/javiimiralles/monkups" rel="noopener noreferrer">
+                <svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#hi-github" /></svg>
+                <span>GitHub</span>
+              </a>
+            </li>
+            <li>
+              <a class="nav-cta" href="/app">
+                <span>Open editor</span>
+                <svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#hi-arrow-right" /></svg>
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main class="shell landing-main">
+      <section class="hero-split" aria-labelledby="main-content">
+        <div class="hero-copy">
+          <h1 id="main-content" tabindex="-1">Turn screenshots into crisp device mockups</h1>
+          <p class="hero-lead">
+            Paste a capture or record your screen, frame it in 2D or 3D, and export sharp images or videos—completely
+            private in your browser.
+          </p>
+          <div class="hero-actions">
+            <a class="btn-primary" href="/app">
+              <span>Open editor</span>
+              <svg class="ui-icon" width="17" height="17" aria-hidden="true"><use href="#hi-arrow-right" /></svg>
+            </a>
+            <a class="btn-secondary" href="#features">
+              <svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#hi-sparkles" /></svg>
+              <span>Explore features</span>
+            </a>
+          </div>
+          <ul class="hero-facts" aria-label="Key guarantees">
+            <li>
+              <svg class="ui-icon fact-icon" width="15" height="15" aria-hidden="true"><use href="#hi-check" /></svg>
+              <span>Free &amp; watermark-free</span>
+            </li>
+            <li>
+              <svg class="ui-icon fact-icon" width="15" height="15" aria-hidden="true"><use href="#hi-shield" /></svg>
+              <span>Zero server uploads</span>
+            </li>
+            <li>
+              <svg class="ui-icon fact-icon" width="15" height="15" aria-hidden="true"><use href="#hi-offline" /></svg>
+              <span>Works offline</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="hero-stage" aria-hidden="true">
+          <div class="stage-canvas">
+            <div class="mockup-browser">
+              <div class="browser-chrome">
+                <span class="traffic-dots"><i></i><i></i><i></i></span>
+                <span class="browser-url">monkups.amplify.app</span>
+              </div>
+              <div class="browser-screen">
+                <div class="mini-sidebar">
+                  <span class="mini-pill active"></span>
+                  <span class="mini-pill"></span>
+                  <span class="mini-pill"></span>
+                  <span class="mini-swatch lilac"></span>
+                  <span class="mini-swatch sky"></span>
+                </div>
+                <div class="mini-content">
+                  <div class="mini-bar-row">
+                    <span class="mini-title"></span>
+                    <span class="mini-tag mint"></span>
+                  </div>
+                  <div class="mini-cards">
+                    <div class="mini-tile lilac">
+                      <span></span><span></span>
+                    </div>
+                    <div class="mini-tile sky">
+                      <span></span><span></span>
+                    </div>
+                    <div class="mini-tile peach">
+                      <span></span><span></span>
+                    </div>
+                  </div>
+                  <div class="mini-track">
+                    <span class="mini-track-fill"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mockup-phone">
+              <span class="phone-notch"></span>
+              <div class="phone-screen">
+                <span class="phone-header"></span>
+                <span class="phone-hero-card"></span>
+                <div class="phone-rows">
+                  <span></span>
+                  <span></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="stage-pills">
+            <span class="stage-pill active">
+              <svg class="ui-icon" width="14" height="14"><use href="#hi-3d" /></svg>
+              <span>2D &amp; 3D</span>
+            </span>
+            <span class="stage-pill">
+              <svg class="ui-icon" width="14" height="14"><use href="#hi-image" /></svg>
+              <span>3x 4K PNG</span>
+            </span>
+            <span class="stage-pill mint">
+              <svg class="ui-icon" width="14" height="14"><use href="#hi-video" /></svg>
+              <span>MP4 · GIF</span>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section class="workflow-strip" aria-label="How it works">
+        <ol class="workflow-steps">
+          <li class="workflow-step">
+            <span class="step-icon lilac" aria-hidden="true">
+              <svg width="18" height="18"><use href="#hi-copy" /></svg>
+            </span>
+            <div>
+              <p class="step-title">Paste or record</p>
+              <p>Drop files, press Ctrl+V, or record your screen.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-icon sky" aria-hidden="true">
+              <svg width="18" height="18"><use href="#hi-magic" /></svg>
+            </span>
+            <div>
+              <p class="step-title">Frame &amp; style</p>
+              <p>Pick 2D windows, 3D devices, and magic gradients.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-icon mint" aria-hidden="true">
+              <svg width="18" height="18"><use href="#hi-download" /></svg>
+            </span>
+            <div>
+              <p class="step-title">Export anywhere</p>
+              <p>Copy, save 3x images, batch ZIPs, or MP4/GIF.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section id="features" class="band" aria-labelledby="features-heading">
+        <div class="band-header">
+          <h2 id="features-heading">Built for launch assets, changelogs, and demos</h2>
+          <p>Fast visual polish without accounts, watermarks, or server uploads.</p>
+        </div>
+
+        <ul class="bento-grid">
+          <li class="bento-card wide">
+            <div class="bento-top">
+              <span class="feature-badge lilac" aria-hidden="true">
+                <svg width="20" height="20"><use href="#hi-3d" /></svg>
+              </span>
+              <div class="chip-row" aria-hidden="true">
+                <span class="mini-chip">
+                  <svg width="13" height="13"><use href="#hi-phone" /></svg>
+                  iPhone &amp; Android
+                </span>
+                <span class="mini-chip">
+                  <svg width="13" height="13"><use href="#hi-laptop" /></svg>
+                  MacBook &amp; Browsers
+                </span>
+              </div>
+            </div>
+            <h3>2D &amp; Three.js 3D device frames</h3>
+            <p>
+              Safari, Chrome, macOS, Windows, iPhone, Android, iPad, and MacBook—with real-time 3D orbit and 5 finishes.
+            </p>
+          </li>
+
+          <li class="bento-card">
+            <span class="feature-badge sky" aria-hidden="true">
+              <svg width="20" height="20"><use href="#hi-video" /></svg>
+            </span>
+            <h3>Screen recording &amp; motion</h3>
+            <p>
+              Record or drop video, trim clips, and animate camera zoom, tilt, or float presets.
+            </p>
+          </li>
+
+          <li class="bento-card">
+            <span class="feature-badge mint" aria-hidden="true">
+              <svg width="20" height="20"><use href="#hi-grid" /></svg>
+            </span>
+            <h3>Multi-screen &amp; App Store sets</h3>
+            <p>
+              Compose up to 6 screens with snap guides or slice localized panoramic store packs.
+            </p>
+          </li>
+
+          <li class="bento-card wide">
+            <div class="bento-top">
+              <span class="feature-badge peach" aria-hidden="true">
+                <svg width="20" height="20"><use href="#hi-colors" /></svg>
+              </span>
+              <div class="chip-row" aria-hidden="true">
+                <span class="mini-chip">
+                  <svg width="13" height="13"><use href="#hi-text" /></svg>
+                  42 local fonts
+                </span>
+                <span class="mini-chip">
+                  <svg width="13" height="13"><use href="#hi-layers" /></svg>
+                  Brand kits
+                </span>
+              </div>
+            </div>
+            <h3>Magic backgrounds, annotations &amp; brand kits</h3>
+            <p>
+              Auto-match screenshot colors, add callouts or blur redaction, and save templates locally in IndexedDB.
+            </p>
+          </li>
+        </ul>
+      </section>
+
+      <section id="formats" class="band" aria-labelledby="formats-heading">
+        <div class="band-header">
+          <h2 id="formats-heading">Ready for every destination</h2>
+          <p>Retina images, social bundles, or animated loops straight from your browser.</p>
+        </div>
+
+        <ul class="format-grid">
+          <li class="format-card">
+            <div class="format-head">
+              <span class="feature-badge lilac" aria-hidden="true">
+                <svg width="20" height="20"><use href="#hi-image" /></svg>
+              </span>
+              <h3>Retina images</h3>
+            </div>
+            <div class="tag-list">
+              <span class="format-tag">PNG</span>
+              <span class="format-tag">JPEG</span>
+              <span class="format-tag">WebP</span>
+              <span class="format-tag accent">1x · 2x · 3x (4K)</span>
+            </div>
+            <p>Lossless screenshots, transparent canvases, or instant clipboard copy.</p>
+          </li>
+
+          <li class="format-card">
+            <div class="format-head">
+              <span class="feature-badge sky" aria-hidden="true">
+                <svg width="20" height="20"><use href="#hi-zip" /></svg>
+              </span>
+              <h3>Batch &amp; store ZIPs</h3>
+            </div>
+            <div class="tag-list">
+              <span class="format-tag">Open Graph</span>
+              <span class="format-tag">X &amp; LinkedIn</span>
+              <span class="format-tag">App Store</span>
+              <span class="format-tag">1–10 panels</span>
+            </div>
+            <p>Export every social ratio or localized store screenshot set in one click.</p>
+          </li>
+
+          <li class="format-card">
+            <div class="format-head">
+              <span class="feature-badge mint" aria-hidden="true">
+                <svg width="20" height="20"><use href="#hi-film" /></svg>
+              </span>
+              <h3>Video &amp; loops</h3>
+            </div>
+            <div class="tag-list">
+              <span class="format-tag">MP4</span>
+              <span class="format-tag">WebM</span>
+              <span class="format-tag">GIF</span>
+              <span class="format-tag">WebCodecs</span>
+            </div>
+            <p>Frame-synced product demos for READMEs, changelogs, and launch posts.</p>
+          </li>
+        </ul>
+      </section>
+
+      <section id="privacy" class="wash-band" aria-labelledby="privacy-heading">
+        <div class="band-header">
+          <h2 id="privacy-heading">Private by architecture, open source under MIT</h2>
+        </div>
+
+        <ul class="trust-strip">
+          <li>
+            <span class="trust-icon lilac" aria-hidden="true">
+              <svg width="18" height="18"><use href="#hi-shield" /></svg>
+            </span>
+            <div>
+              <h3>No backend or uploads</h3>
+              <p>Rendering, 3D framing, and video encoding happen locally in your tab.</p>
+            </div>
+          </li>
+          <li>
+            <span class="trust-icon mint" aria-hidden="true">
+              <svg width="18" height="18"><use href="#hi-offline" /></svg>
+            </span>
+            <div>
+              <h3>No accounts or tracking</h3>
+              <p>Zero cookies or analytics. Drafts and brand kits stay in local IndexedDB.</p>
+            </div>
+          </li>
+          <li>
+            <span class="trust-icon sky" aria-hidden="true">
+              <svg width="18" height="18"><use href="#hi-code" /></svg>
+            </span>
+            <div>
+              <h3>MIT open source</h3>
+              <p>
+                Audit the code or self-host anywhere. See <a href="/privacy">Privacy</a> and <a href="/about">About</a>.
+              </p>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <section id="faq" class="section-card" aria-labelledby="faq-heading">
+        <div class="section-header">
+          <h2 id="faq-heading">Quick answers</h2>
+        </div>
+
+        <div class="faq-list">
+          <details>
+            <summary>Is Monkups really free and watermark-free?</summary>
+            <div class="faq-answer">
+              Yes—free and MIT open source, with zero forced watermarks. You can optionally add your own logo or
+              watermark inside the editor.
+            </div>
+          </details>
+
+          <details>
+            <summary>Are my screenshots or recordings uploaded to a server?</summary>
+            <div class="faq-answer">
+              No. Everything stays in your browser's IndexedDB. Outbound calls happen only if you add your own API key
+              for Unsplash or the optional AI Assistant.
+            </div>
+          </details>
+
+          <details>
+            <summary>Which export formats and resolutions are supported?</summary>
+            <div class="faq-answer">
+              PNG, JPEG, and WebP up to 3x (4K), clipboard copy, batch social and localized App Store ZIP packs, plus
+              frame-synced MP4, WebM, and GIF.
+            </div>
+          </details>
+
+          <details>
+            <summary>Does Monkups work with screen recordings and 3D devices?</summary>
+            <div class="faq-answer">
+              Yes. Drop a video or record your screen inside Monkups, trim start and end points, frame it in 2D or
+              Three.js 3D devices, and export as MP4, WebM, or GIF.
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section class="closing-cta" aria-label="Start designing">
+        <div>
+          <h2>Ready in one tab</h2>
+          <p>Paste a screenshot and export your first mockup in seconds.</p>
+        </div>
+        <div class="hero-actions">
+          <a class="btn-primary" href="/app">
+            <span>Open editor</span>
+            <svg class="ui-icon" width="17" height="17" aria-hidden="true"><use href="#hi-arrow-right" /></svg>
+          </a>
+          <a class="btn-secondary" href="https://github.com/javiimiralles/monkups" rel="noopener noreferrer">
+            <svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#hi-github" /></svg>
+            <span>Source on GitHub</span>
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell footer-bar">
+        <span>Monkups — Free, private browser mockup generator (MIT License)</span>
+        <nav class="footer-nav" aria-label="Footer">
+          <ul>
+            <li><a href="/">Overview</a></li>
+            <li><a href="/app">Editor</a></li>
+            <li><a href="/about">About</a></li>
+            <li><a href="/privacy">Privacy</a></li>
+            <li><a href="https://github.com/javiimiralles/monkups" rel="noopener noreferrer">GitHub</a></li>
+          </ul>
+        </nav>
+      </div>
+    </footer>
   </body>
 </html>

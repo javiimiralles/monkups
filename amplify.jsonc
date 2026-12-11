@@ -8,5 +8,10 @@
     "install": "pnpm install --frozen-lockfile",
     "build": "pnpm build",
     "output_directory": "dist"
+  },
+  "routes": {
+    "/app": { "to": "/app/index.html" },
+    "/about": { "to": "/about/index.html" },
+    "/privacy": { "to": "/privacy/index.html" }
   }
 }

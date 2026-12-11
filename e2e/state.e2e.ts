@@ -42,7 +42,7 @@ const thumbSources = (page: Page) =>
   thumbs(page).evaluateAll((bs) => bs.map((b) => b.querySelector('img')?.getAttribute('src') ?? ''))
 
 test('draft autosave restores screens and settings after a reload', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/app')
   await addScreens(page)
   await expect(thumbs(page)).toHaveCount(1)
   await pickIphone(page)
@@ -58,7 +58,7 @@ test('draft autosave restores screens and settings after a reload', async ({ pag
 })
 
 test('undo and redo work from the buttons and the keyboard', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/app')
   await expect(undoBtn(page)).toBeDisabled()
   await expect(redoBtn(page)).toBeDisabled()
 
@@ -90,7 +90,7 @@ test('undo and redo work from the buttons and the keyboard', async ({ page }) =>
 })
 
 test('screens can be added, reordered and removed', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/app')
   await addScreens(page, ['#ff0000', '#00ff00'])
   await expect(thumbs(page)).toHaveCount(2)
   await expect(thumbs(page)).toHaveText(['', ''])
@@ -115,7 +115,7 @@ test('screens can be added, reordered and removed', async ({ page }) => {
 
 test('a saved project appears in the library and loads back after New', async ({ page }) => {
   page.on('dialog', (d) => d.accept())
-  await page.goto('/')
+  await page.goto('/app')
   await addScreens(page)
   await pickIphone(page)
 
@@ -145,7 +145,7 @@ test('a saved project appears in the library and loads back after New', async ({
 
 test('built-in templates apply, and custom templates can be saved and deleted', async ({ page }) => {
   page.on('dialog', (d) => d.accept())
-  await page.goto('/')
+  await page.goto('/app')
   await addScreens(page)
   await expect(deviceBtn(page, 'Screenshot')).toHaveAttribute('aria-pressed', 'true')
 
@@ -167,7 +167,7 @@ test('built-in templates apply, and custom templates can be saved and deleted', 
 })
 
 test('brand kits can be created and applied', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/app')
   await addScreens(page)
   await page.getByRole('button', { name: 'Brand Kits' }).click()
   await expect(library(page).getByText(/No brand kits yet/)).toBeVisible()
@@ -186,7 +186,7 @@ test('brand kits can be created and applied', async ({ page }) => {
 })
 
 test('New asks before discarding unsaved work', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/app')
   await addScreens(page)
   await expect(thumbs(page)).toHaveCount(1)
 

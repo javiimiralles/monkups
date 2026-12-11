@@ -278,6 +278,7 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
       <input
         ref={fileRef}
         type="file"
+        aria-label="Add screenshots or videos"
         accept="image/*,video/*"
         multiple
         hidden
@@ -307,7 +308,7 @@ export const Stage = forwardRef<HTMLDivElement>(function Stage(_, stageRef) {
               <HugeiconsIcon icon={ImageUpload01Icon} size={26} aria-hidden="true" />
             </span>
             <strong>Add screenshots or videos</strong>
-            <span>Up to {MAX_SCREENS}. Paste with Ctrl+V, drop them here, or click to choose</span>
+            <span>Up to {MAX_SCREENS}. Drop, paste, or click to choose</span>
           </button>
         )}
         {/* The transform and the transparency checkerboard live on this wrapper so the exported node stays clean. */}

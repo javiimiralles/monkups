@@ -29,4 +29,46 @@ const contentSecurityPolicy = (): Plugin => ({
   ],
 })
 
-export default defineConfig({ plugins: [react(), monkupsMcp(), contentSecurityPolicy()] })
+const MPA_ROUTES: Record<string, string> = {
+  '/app': '/app/index.html',
+  '/app/': '/app/index.html',
+  '/about': '/about/index.html',
+  '/about/': '/about/index.html',
+  '/privacy': '/privacy/index.html',
+  '/privacy/': '/privacy/index.html',
+}
+
+const mpaRoutes = (): Plugin => {
+  const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
+    if (req.url) {
+      const [pathname, query] = req.url.split('?')
+      const target = MPA_ROUTES[pathname]
+      if (target) req.url = query ? `${target}?${query}` : target
+    }
+    next()
+  }
+  return {
+    name: 'monkups-mpa-routes',
+    configureServer(server) {
+      server.middlewares.use(rewrite)
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(rewrite)
+    },
+  }
+}
+
+export default defineConfig({
+  appType: 'mpa',
+  plugins: [react(), monkupsMcp(), mpaRoutes(), contentSecurityPolicy()],
+  build: {
+    rollupOptions: {
+      input: {
+        main: 'index.html',
+        app: 'app/index.html',
+        about: 'about/index.html',
+        privacy: 'privacy/index.html',
+      },
+    },
+  },
+})

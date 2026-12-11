@@ -519,6 +519,7 @@ function ScreensGroup() {
       <input
         ref={addRef}
         type="file"
+        aria-label="Add screenshots or videos"
         accept="image/*,video/*"
         multiple
         hidden
@@ -530,6 +531,7 @@ function ScreensGroup() {
       <input
         ref={replaceRef}
         type="file"
+        aria-label="Replace selected screen media"
         accept="image/*,video/*"
         hidden
         onChange={(e) => {
@@ -1260,6 +1262,7 @@ function BackgroundPanel() {
             <input
               ref={bgFileRef}
               type="file"
+              aria-label="Upload background image"
               accept="image/*"
               hidden
               onChange={(e) => e.target.files?.[0] && s.setBackgroundImage(e.target.files[0])}
@@ -1598,6 +1601,7 @@ function TextPanel() {
         <input
           ref={logoRef}
           type="file"
+          aria-label="Upload logo image"
           accept={IMAGE_TYPES}
           hidden
           onChange={(e) => {
@@ -1639,6 +1643,7 @@ function TextPanel() {
               <input
                 ref={replaceRef}
                 type="file"
+                aria-label="Replace logo image"
                 accept={IMAGE_TYPES}
                 hidden
                 onChange={(e) => {
